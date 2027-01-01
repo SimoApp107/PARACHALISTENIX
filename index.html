@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpartanCali — App Completa HUD</title>
+  <style>
+    :root {
+      --bg: #050b12;
+      --panel: rgba(7, 19, 33, 0.78);
+      --panel-2: rgba(11, 29, 49, 0.88);
+      --cyan: #2ae8ff;
+      --cyan-dim: rgba(42, 232, 255, 0.22);
+      --gold: #d5b27a;
+      --ok: #38f2a6;
+      --warn: #ffb84d;
+      --text: #eaf8ff;
+      --muted: #8cb2c4;
+      --border: rgba(42, 232, 255, 0.32);
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+    }
+
+    /* Sfondo animato: MP4 + Canvas fallback */
+    .media-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    #bgVideo, #fallbackCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    #fallbackCanvas {
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+
+    .media-layer.use-fallback #fallbackCanvas {
+      opacity: 1;
+    }
+
+    .vignette {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(5, 18, 32, 0.28), rgba(3, 9, 16, 0.86) 78%),
+        linear-gradient(180deg, rgba(4, 11, 20, 0.72) 0%, rgba(4, 11, 20, 0.45) 50%, rgba(3, 8, 15, 0.88) 100%);
+    }
+
+    /* Layout App */
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 18px 48px;
+      display: grid;
+      gap: 16px;
+    }
+
+    header.top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      backdrop-filter: blur(10px);
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .media-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    nav.tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: var(--text);
+    }
+
+    .btn {
+      cursor: pointer;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      transition: 0.18s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--cyan);
+      box-shadow: 0 0 14px var(--cyan-dim);
+    }
+
+    .btn.active {
+      border-color: var(--gold);
+      color: var(--gold);
+      background: rgba(213, 178, 122, 0.12);
+    }
+
+    .btn.danger {
+      border-color: rgba(255, 107, 107, 0.5);
+      color: #ff9b9b;
+    }
+
+    .view { display: none; gap: 16px; }
+    .view.active { display: grid; }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      backdrop-filter: blur(10px);
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .kpi-val {
+      font-size: 24px;
+      font-weight: 800;
+      margin-top: 6px;
+      color: var(--cyan);
+    }
+
+    .kpi-val.ok { color: var(--ok); }
+    .kpi-val.warn { color: var(--warn); }
+    .kpi-val.gold { color: var(--gold); }
+
+    h2 {
+      font-size: 14px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 12px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: grid;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    input, select, textarea {
+      background: rgba(4, 13, 24, 0.85);
+      border: 1px solid rgba(42, 232, 255, 0.25);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--cyan);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 9px 8px;
+      border-bottom: 1px solid rgba(42, 232, 255, 0.14);
+    }
+
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+    }
+
+    .zones {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .zone {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 7px;
+      background: rgba(4, 14, 26, 0.72);
+      border-left: 3px solid var(--cyan);
+      font-size: 13px;
+    }
+
+    .timer-display {
+      font-size: 40px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--gold);
+      margin: 6px 0 12px;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      background: rgba(42, 232, 255, 0.14);
+      color: var(--cyan);
+      border: 1px solid var(--border);
+    }
+
+    svg.profile {
+      width: 100%;
+      height: 170px;
+      background: rgba(4, 13, 24, 0.75);
+      border: 1px solid rgba(42, 232, 255, 0.2);
+      border-radius: 8px;
+    }
+
+    .note { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="media-layer" id="mediaLayer">
+    <video id="bgVideo" src="186746.mp4" autoplay muted loop playsinline preload="auto"></video>
+    <canvas id="fallbackCanvas"></canvas>
+    <div class="vignette"></div>
+  </div>
+
+  <div class="app">
+    <header class="top">
+      <div>
+        <div class="brand-title">SpartanCali HUD</div>
+        <div class="brand-sub" id="mediaStatus">Animazione: 186746.mp4 in caricamento…</div>
+      </div>
+      <div class="media-controls">
+        <button class="btn" id="btnPlay" type="button">Pausa Video</button>
+        <button class="btn" id="btnRestart" type="button">Riavvia</button>
+        <button class="btn" id="btnFallback" type="button">Canvas HUD</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="btn active" data-tab="hud" type="button">HUD &amp; LTHR</button>
+      <button class="btn" data-tab="cali" type="button">Calisthenics</button>
+      <button class="btn" data-tab="trail" type="button">Trail &amp; D+</button>
+      <button class="btn" data-tab="data" type="button">Dati &amp; Export</button>
+    </nav>
+
+    <!-- TAB 1: HUD & LTHR -->
+    <section class="view active" id="view-hud">
+      <div class="grid-3">
+        <div class="card">
+          <div class="kpi-label">Shield Lock (Ginocchia)</div>
+          <div class="kpi-val ok" id="kpiShield">SAFE (0/1)</div>
+          <button class="btn" id="btnToggleKnee" type="button" style="margin-top:10px;">Cambia Stato</button>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Loop Animazione</div>
+          <div class="kpi-val" id="kpiLoop">00.0s / 10.0s</div>
+          <div class="note" style="margin-top:8px;">Sincronizzato con sfondo</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Volume Totale Serie</div>
+          <div class="kpi-val gold" id="kpiVolume">0 reps</div>
+          <div class="note" id="kpiTrails" style="margin-top:8px;">0 uscite trail</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Calcolatore Zone LTHR</h2>
+          <label>
+            Soglia Lattato (LTHR - bpm)
+            <input type="number" id="lthrInput" min="110" max="215" value="172" />
+          </label>
+          <div class="zones" id="lthrZones"></div>
+        </div>
+
+        <div class="card">
+          <h2>Timer Recupero / Intervalli</h2>
+          <div class="timer-display" id="timerDisplay">01:30</div>
+          <div class="form-row">
+            <button class="btn" data-preset="45" type="button">45s</button>
+            <button class="btn" data-preset="90" type="button">90s</button>
+            <button class="btn" data-preset="150" type="button">2m30</button>
+            <button class="btn" data-preset="180" type="button">3m</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn active" id="timerStart" type="button">Start / Pausa</button>
+            <button class="btn" id="timerReset" type="button">Reset</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CALISTHENICS -->
+    <section class="view" id="view-cali">
+      <div class="card">
+        <h2>Registra Serie Calisthenics</h2>
+        <form id="caliForm">
+          <div class="form-row">
+            <label>Esercizio
+              <select id="caliExercise">
+                <option>Pull-ups</option>
+                <option>Dips</option>
+                <option>Muscle-ups</option>
+                <option>Push-ups</option>
+                <option>L-Sit Hold (s)</option>
+                <option>Pistol Squat</option>
+              </select>
+            </label>
+            <label>Serie <input type="number" id="caliSets" min="1" max="20" value="4" required /></label>
+            <label>Reps / Sec <input type="number" id="caliReps" min="1" max="200" value="10" required /></label>
+            <label>Zavorra (kg) <input type="number" id="caliLoad" step="0.5" value="0" /></label>
+          </div>
+          <button class="btn active" type="submit">Aggiungi Log</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Storico Calisthenics</h2>
+        <table>
+          <thead>
+            <tr><th>Data</th><th>Esercizio</th><th>Serie</th><th>Reps</th><th>Kg</th><th></th></tr>
+          </thead>
+          <tbody id="caliTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: TRAIL -->
+    <section class="view" id="view-trail">
+      <div class="card">
+        <h2>Registra Uscita Trail</h2>
+        <form id="trailForm">
+          <div class="form-row">
+            <label>Percorso <input type="text" id="trailName" placeholder="Cresta Nord" required /></label>
+            <label>Distanza (km) <input type="number" id="trailKm" step="0.1" min="0.5" value="12.5" required /></label>
+            <label>Dislivello D+ (m) <input type="number" id="trailElev" min="0" value="680" required /></label>
+            <label>Tempo (min) <input type="number" id="trailMin" min="1" value="95" required /></label>
+          </div>
+          <button class="btn active" type="submit">Salva Uscita</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Profilo Altimetrico Stimato</h2>
+        <svg class="profile" id="elevSvg" viewBox="0 0 800 170" preserveAspectRatio="none"></svg>
+      </div>
+
+      <div class="card">
+        <h2>Storico Trail</h2>
+        <table>
+          <thead>
+            <tr><th>Percorso</th><th>KM</th><th>D+</th><th>Ritmo</th><th></th></tr>
+          </thead>
+          <tbody id="trailTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 4: DATA -->
+    <section class="view" id="view-data">
+      <div class="card">
+        <h2>Backup JSON &amp; Reset</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <button class="btn" id="btnExport" type="button">Esporta JSON</button>
+          <button class="btn" id="btnImport" type="button">Importa JSON</button>
+          <button class="btn danger" id="btnResetAll" type="button">Reset Totale</button>
+        </div>
+        <textarea id="jsonBox" rows="12" style="width:100%;font-family:monospace;"></textarea>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "spartancali_app_v1";
+    const defaultState = {
+      kneeSafe: true,
+      lthr: 172,
+      cali: [
+        { id: 1, date: "Oggi", exercise: "Pull-ups", sets: 4, reps: 10, load: 5 },
+        { id: 2, date: "Oggi", exercise: "Dips", sets: 4, reps: 12, load: 10 }
+      ],
+      trail: [
+        { id: 1, name: "Anello Vallone", km: 14.2, elev: 760, min: 112 }
+      ]
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? { ...defaultState, ...JSON.parse(raw) } : structuredClone(defaultState);
+      } catch {
+        return structuredClone(defaultState);
+      }
+    }
+
+    let state = loadState();
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+
+    // --- TABS ---
+    const tabs = document.querySelectorAll("[data-tab]");
+    const views = document.querySelectorAll(".view");
+    tabs.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        tabs.forEach((b) => b.classList.toggle("active", b === btn));
+        views.forEach((v) => v.classList.toggle("active", v.id === "view-" + btn.dataset.tab));
+      });
+    });
+
+    // --- VIDEO + CANVAS FALLBACK ---
+    const mediaLayer = document.getElementById("mediaLayer");
+    const bgVideo = document.getElementById("bgVideo");
+    const canvas = document.getElementById("fallbackCanvas");
+    const ctx = canvas.getContext("2d");
+    const mediaStatus = document.getElementById("mediaStatus");
+    const btnPlay = document.getElementById("btnPlay");
+    const btnRestart = document.getElementById("btnRestart");
+    const btnFallback = document.getElementById("btnFallback");
+    let forceFallback = false;
+
+    function enableFallback(reason) {
+      mediaLayer.classList.add("use-fallback");
+      mediaStatus.textContent = `Animazione: Canvas HUD attivo (${reason})`;
+    }
+
+    bgVideo.addEventListener("loadeddata", () => {
+      if (!forceFallback) {
+        mediaLayer.classList.remove("use-fallback");
+        mediaStatus.textContent = "Animazione: 186746.mp4 attiva";
+      }
+    });
+
+    bgVideo.addEventListener("error", () => enableFallback("186746.mp4 non trovato"));
+    bgVideo.play().catch(() => enableFallback("autoplay bloccato o file assente"));
+
+    btnPlay.addEventListener("click", () => {
+      if (forceFallback) return;
+      if (bgVideo.paused) {
+        bgVideo.play();
+        btnPlay.textContent = "Pausa Video";
+      } else {
+        bgVideo.pause();
+        btnPlay.textContent = "Riprendi Video";
+      }
+    });
+
+    btnRestart.addEventListener("click", () => {
+      bgVideo.currentTime = 0;
+      bgVideo.play().catch(() => {});
+    });
+
+    btnFallback.addEventListener("click", () => {
+      forceFallback = !forceFallback;
+      btnFallback.classList.toggle("active", forceFallback);
+      if (forceFallback) {
+        enableFallback("modalità manuale");
+      } else {
+        mediaLayer.classList.remove("use-fallback");
+        mediaStatus.textContent = "Animazione: 186746.mp4";
+      }
+    });
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function drawHudLoop(now) {
+      const t = (now / 1000) % 10;
+      const w = canvas.width, h = canvas.height;
+      const cx = w / 2, cy = h / 2;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#050d17";
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = "rgba(42, 232, 255, 0.08)";
+      for (let x = 0; x < w; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+      for (let y = 0; y < h; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+      const r = Math.min(w, h) * 0.22;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((t / 10) * Math.PI * 2);
+      ctx.strokeStyle = "rgba(42, 232, 255, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([18, 12]);
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      // Emblema montagna stilizzata
+      ctx.strokeStyle = "#2ae8ff";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx - r * 0.55, cy + r * 0.35);
+      ctx.lineTo(cx, cy - r * 0.45);
+      ctx.lineTo(cx + r * 0.55, cy + r * 0.35);
+      ctx.stroke();
+
+      const current = (!forceFallback && bgVideo.readyState >= 2) ? bgVideo.currentTime : t;
+      const duration = (!forceFallback && Number.isFinite(bgVideo.duration) && bgVideo.duration > 0) ? bgVideo.duration : 10;
+      document.getElementById("kpiLoop").textContent = `${current.toFixed(1)}s / ${duration.toFixed(1)}s`;
+      requestAnimationFrame(drawHudLoop);
+    }
+    requestAnimationFrame(drawHudLoop);
+
+    // --- LTHR ZONES ---
+    const lthrInput = document.getElementById("lthrInput");
+    function renderZones() {
+      const lthr = Number(lthrInput.value) || 172;
+      const defs = [
+        ["Z1 Recupero", 0, 0.81],
+        ["Z2 Aerobico", 0.81, 0.89],
+        ["Z3 Tempo", 0.90, 0.93],
+        ["Z4 Soglia", 0.94, 0.99],
+        ["Z5 VO2 Max", 1.00, 1.06]
+      ];
+      document.getElementById("lthrZones").innerHTML = defs.map(([name, a, b]) =>
+        `<div class="zone"><span>${name}</span><span class="pill">${Math.round(lthr * a)}–${Math.round(lthr * b)} bpm</span></div>`
+      ).join("");
+    }
+    lthrInput.addEventListener("input", () => {
+      state.lthr = Number(lthrInput.value) || 172;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderZones();
+    });
+
+    // --- TIMER ---
+    let remaining = 90, preset = 90, intervalId = null;
+    const timerDisplay = document.getElementById("timerDisplay");
+    function drawTimer() {
+      const m = String(Math.floor(remaining / 60)).padStart(2, "0");
+      const s = String(remaining % 60).padStart(2, "0");
+      timerDisplay.textContent = `${m}:${s}`;
+    }
+    document.querySelectorAll("[data-preset]").forEach((b) => {
+      b.addEventListener("click", () => {
+        clearInterval(intervalId); intervalId = null;
+        preset = remaining = Number(b.dataset.preset);
+        drawTimer();
+      });
+    });
+    document.getElementById("timerStart").addEventListener("click", () => {
+      if (intervalId) { clearInterval(intervalId); intervalId = null; return; }
+      intervalId = setInterval(() => {
+        if (remaining > 0) { remaining--; drawTimer(); }
+        else { clearInterval(intervalId); intervalId = null; }
+      }, 1000);
+    });
+    document.getElementById("timerReset").addEventListener("click", () => {
+      clearInterval(intervalId); intervalId = null;
+      remaining = preset; drawTimer();
+    });
+
+    // --- KNEE SHIELD ---
+    document.getElementById("btnToggleKnee").addEventListener("click", () => {
+      state.kneeSafe = !state.kneeSafe;
+      saveState();
+    });
+
+    // --- CALISTHENICS ---
+    document.getElementById("caliForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.cali.unshift({
+        id: Date.now(),
+        date: new Date().toLocaleDateString("it-IT", { day: "2-digit", month: "short" }),
+        exercise: document.getElementById("caliExercise").value,
+        sets: Number(document.getElementById("caliSets").value),
+        reps: Number(document.getElementById("caliReps").value),
+        load: Number(document.getElementById("caliLoad").value) || 0
+      });
+      saveState();
+    });
+
+    // --- TRAIL ---
+    document.getElementById("trailForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.trail.unshift({
+        id: Date.now(),
+        name: document.getElementById("trailName").value.trim(),
+        km: Number(document.getElementById("trailKm").value),
+        elev: Number(document.getElementById("trailElev").value),
+        min: Number(document.getElementById("trailMin").value)
+      });
+      saveState();
+    });
+
+    function renderProfile() {
+      const svg = document.getElementById("elevSvg");
+      const maxElev = Math.max(400, ...state.trail.map((t) => t.elev));
+      const pts = [0, 0.35, 0.52, 0.85, 0.68, 1, 0.45, 0.15];
+      const latest = state.trail[0] || { elev: 500 };
+      const coords = pts.map((p, i) => {
+        const x = (i / (pts.length - 1)) * 800;
+        const y = 155 - p * ((latest.elev / maxElev) * 125);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      svg.innerHTML = `
+        <polyline fill="none" stroke="#2ae8ff" stroke-width="3" points="${coords}" />
+        <polygon fill="rgba(42,232,255,0.16)" points="0,170 ${coords} 800,170" />
+      `;
+    }
+
+    function renderAll() {
+      lthrInput.value = state.lthr;
+      renderZones();
+
+      const kpiShield = document.getElementById("kpiShield");
+      kpiShield.textContent = state.kneeSafe ? "SAFE (0/1)" : "ALERT (1/1)";
+      kpiShield.className = "kpi-val " + (state.kneeSafe ? "ok" : "warn");
+
+      const totalReps = state.cali.reduce((acc, r) => acc + r.sets * r.reps, 0);
+      document.getElementById("kpiVolume").textContent = `${totalReps} reps`;
+      document.getElementById("kpiTrails").textContent = `${state.trail.length} uscite trail`;
+
+      document.getElementById("caliTable").innerHTML = state.cali.map((r) => `
+        <tr>
+          <td>${r.date}</td><td>${r.exercise}</td><td>${r.sets}</td><td>${r.reps}</td><td>${r.load} kg</td>
+          <td><button class="btn danger" onclick="delCali(${r.id})">X</button></td>
+        </tr>
+      `).join("");
+
+      document.getElementById("trailTable").innerHTML = state.trail.map((t) => {
+        const pace = (t.min / Math.max(0.1, t.km)).toFixed(1);
+        return `
+          <tr>
+            <td>${t.name}</td><td>${t.km} km</td><td>${t.elev} m</td><td>${pace} min/km</td>
+            <td><button class="btn danger" onclick="delTrail(${t.id})">X</button></td>
+          </tr>
+        `;
+      }).join("");
+
+      renderProfile();
+      document.getElementById("jsonBox").value = JSON.stringify(state, null, 2);
+    }
+
+    window.delCali = (id) => { state.cali = state.cali.filter((x) => x.id !== id); saveState(); };
+    window.delTrail = (id) => { state.trail = state.trail.filter((x) => x.id !== id); saveState(); };
+
+    document.getElementById("btnExport").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "spartancali-backup.json";
+      a.click();
+    });
+
+    document.getElementById("btnImport").addEventListener("click", () => {
+      try {
+        state = { ...defaultState, ...JSON.parse(document.getElementById("jsonBox").value) };
+        saveState();
+      } catch {
+        alert("JSON non valido");
+      }
+    });
+
+    document.getElementById("btnResetAll").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      state = structuredClone(defaultState);
+      renderAll();
+    });
+
+    drawTimer();
+    renderAll();
+  </script>
+</body>
+</html>
