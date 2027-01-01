@@ -1,0 +1,1655 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#030814" />
+  <title>SpartanCali v24.5 — J.A.R.V.I.S. Adaptive HUD</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #030814;
+      --surface: #071226;
+      --surface-2: #0c1d3a;
+      --border: rgba(56, 189, 248, 0.22);
+      --border-hi: rgba(0, 229, 255, 0.55);
+      --text: #eaf6ff;
+      --muted: #7aa3c4;
+      --cyan: #00e5ff;
+      --blue: #0284c7;
+      --amber: #f59e0b;
+      --emerald: #10b981;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 15% 0%, rgba(0, 229, 255, 0.08), transparent 40%),
+        linear-gradient(rgba(0, 229, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 229, 255, 0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 32px 32px, 32px 32px;
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100dvh;
+      padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+    }
+    header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(3, 8, 20, 0.94); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+    }
+    .brand h1 {
+      margin: 0; font-family: "Cinzel", Georgia, serif; font-weight: 900;
+      font-size: clamp(1.25rem, 4.5vw, 1.7rem); letter-spacing: 0.18em; text-transform: uppercase;
+      background: linear-gradient(180deg, #fff 0%, #8beeff 55%, #00b8d4 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .brand small { color: var(--muted); font-size: 0.74rem; display: block; font-variant-numeric: tabular-nums; }
+    .timer-bar {
+      position: relative; overflow: hidden;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 6px 10px;
+      box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.06);
+    }
+    .timer-bar.compact .timer-extra { display: none; }
+    .timer-bar.running { border-color: var(--border-hi); }
+    .timer-bar.urgent { border-color: var(--amber); }
+    .timer-bar.go { border-color: var(--emerald); background: rgba(16, 185, 129, 0.12); }
+    .timer-progress {
+      position: absolute; left: 0; bottom: 0; height: 3px; width: 0%;
+      background: linear-gradient(90deg, var(--cyan), #38bdf8);
+      transition: width 0.25s linear, background 0.25s ease;
+      pointer-events: none;
+    }
+    .timer-bar.urgent .timer-progress { background: linear-gradient(90deg, var(--amber), #fbbf24); }
+    .timer-bar.go .timer-progress { width: 100% !important; background: var(--emerald); }
+    .timer-num { font-size: 1.2rem; font-weight: 800; color: var(--cyan); font-variant-numeric: tabular-nums; min-width: 58px; text-align: center; cursor: pointer; }
+    .timer-bar.urgent .timer-num { color: #fde68a; }
+    .timer-bar.go .timer-num { color: #6ee7b7; }
+    .search-wrap { position: relative; display: inline-flex; align-items: center; }
+    .search-wrap input { padding-right: 30px; }
+    .search-clear {
+      position: absolute; right: 5px; background: transparent; border: 0; color: var(--muted);
+      cursor: pointer; font-size: 0.9rem; line-height: 1; padding: 4px 6px; border-radius: 6px;
+    }
+    .search-clear:hover { color: #fff; background: rgba(56, 189, 248, 0.15); }
+
+    .bio-strip { max-width: 1140px; margin: 12px auto 0; padding: 0 14px; }
+    .bio-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px;
+    }
+    .bio-inputs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .bio-chip { display: flex; flex-direction: column; gap: 2px; min-width: 72px; }
+    .bio-chip label { font-size: 0.64rem; text-transform: uppercase; color: var(--muted); letter-spacing: 0.06em; font-weight: 700; }
+    .bio-chip input, .bio-chip select {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 5px 7px; font-size: 0.85rem; width: 78px; font-variant-numeric: tabular-nums;
+    }
+    .bio-chip select { width: 74px; }
+
+    nav { display: flex; gap: 6px; overflow-x: auto; padding: 10px 14px; max-width: 1140px; margin: 0 auto; }
+    nav button {
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+      padding: 8px 13px; border-radius: 9px; cursor: pointer; font-weight: 600;
+      font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap;
+    }
+    nav button.active { background: rgba(0, 229, 255, 0.14); border-color: var(--cyan); color: #fff; }
+
+    main { max-width: 1140px; margin: 0 auto; padding: 0 14px; }
+    section { display: none; }
+    section.active { display: block; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 15px; margin-bottom: 12px; }
+    .card.hero { border-color: var(--border-hi); background: linear-gradient(145deg, #091b36, #061022); }
+    .card h2, .card h3 { margin: 0 0 6px; }
+    .card h3 { color: var(--cyan); font-size: 0.86rem; text-transform: uppercase; letter-spacing: 0.06em; }
+    .grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+    .kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px; }
+    .kpi-lbl { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .kpi-val { font-size: 1.4rem; font-weight: 700; color: var(--cyan); font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .between { justify-content: space-between; }
+    .pill {
+      display: inline-block; font-size: 0.69rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+      padding: 3px 9px; border-radius: 999px; border: 1px solid var(--cyan); color: var(--cyan); background: rgba(0, 229, 255, 0.1);
+    }
+    .pill.ok { border-color: var(--emerald); color: #a7f3d0; background: rgba(16, 185, 129, 0.12); }
+    .pill.warn { border-color: var(--amber); color: #fde68a; background: rgba(245, 158, 11, 0.14); }
+    .pill.alert { border-color: var(--red); color: #fecaca; background: rgba(239, 68, 68, 0.16); }
+
+    input, select, textarea, button.btn, a.btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 11px; font-size: 0.9rem; font-family: inherit;
+      text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    button.btn, a.btn { cursor: pointer; font-weight: 600; font-size: 0.82rem; min-height: 40px; }
+    button.btn.mini { min-height: 28px; padding: 2px 7px; font-size: 0.72rem; border-radius: 7px; }
+    button.btn.primary, a.btn.primary { background: linear-gradient(135deg, #0284c7, #00b8d4); border-color: var(--cyan); color: #fff; font-weight: 700; }
+    button.btn.warn { border-color: var(--amber); color: #fde68a; background: rgba(146, 64, 14, 0.35); }
+    button.btn.danger { border-color: var(--red); color: #fecaca; background: rgba(153, 27, 27, 0.3); }
+    button.btn.dirty { border-color: var(--amber); box-shadow: 0 0 12px rgba(245, 158, 11, 0.4); }
+    button.btn.big { min-height: 48px; padding: 0 18px; font-size: 0.92rem; }
+    td input, td select { padding: 6px 7px; font-size: 0.82rem; border-radius: 7px; width: 100%; min-width: 54px; }
+
+    .advisor { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 0.86rem; border-left: 3px solid var(--cyan); background: rgba(0, 229, 255, 0.06); }
+    .advisor.warn { border-left-color: var(--amber); background: rgba(245, 158, 11, 0.1); color: #fef3c7; }
+    .advisor.alert { border-left-color: var(--red); background: rgba(239, 68, 68, 0.14); color: #fecaca; }
+
+    .cycle-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .cycle-chip { font-size: 0.7rem; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+    .cycle-chip.current { border-color: var(--cyan); background: rgba(0, 229, 255, 0.18); color: #fff; font-weight: 700; }
+
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
+    .cal-dow { text-align: center; font-size: 0.68rem; color: var(--muted); font-weight: 700; }
+    .cal-day { min-height: 52px; border-radius: 9px; border: 1px solid var(--border); background: #061022; color: var(--text); padding: 5px; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; }
+    .cal-day.has-session { border-color: var(--cyan); background: rgba(2, 132, 199, 0.28); }
+    .cal-day.skipped { border-color: var(--amber); background: rgba(146, 64, 14, 0.26); }
+    .cal-tag { font-size: 0.62rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .flow-steps { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 8px; }
+    .flow-chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: 0.75rem; cursor: pointer; }
+    .flow-chip.active { border-color: var(--cyan); color: #fff; background: rgba(0, 229, 255, 0.18); font-weight: 700; }
+    .flow-chip.done { border-color: var(--emerald); color: #a7f3d0; }
+    .phase-box { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin: 10px 0; background: #061227; }
+    .phase-box.active-phase { border-color: var(--cyan); }
+    .phase-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px dashed rgba(56, 189, 248, 0.14); font-size: 0.85rem; }
+    .phase-item:last-child { border-bottom: 0; }
+    .phase-item label { display: flex; align-items: center; gap: 8px; flex: 1; cursor: pointer; }
+    .phase-item input { width: 17px; height: 17px; accent-color: var(--cyan); cursor: pointer; }
+    .flow-main { border: 1px solid var(--border-hi); border-radius: 14px; padding: 16px; margin: 10px 0; background: linear-gradient(160deg, #091d3a, #050f22); }
+    .clock-big { font-size: clamp(2.4rem, 10vw, 3.6rem); font-weight: 800; color: var(--cyan); font-variant-numeric: tabular-nums; line-height: 1.05; }
+    .pick-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; }
+    .pick-circle { width: 52px; height: 52px; border-radius: 999px; border: 1px solid var(--border-hi); background: var(--surface-2); color: var(--text); font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+    .pick-circle.selected { background: linear-gradient(135deg, #00e5ff, #0284c7); color: #030916; border-color: #fff; }
+    .tag-btn { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: 0.74rem; cursor: pointer; }
+    .tag-btn.active { border-color: var(--cyan); color: #fff; background: rgba(0, 229, 255, 0.18); }
+
+    .load-box {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      margin-top: 12px; padding: 12px 14px; border-radius: 13px;
+      background: linear-gradient(135deg, rgba(7, 25, 53, 0.95), rgba(4, 15, 34, 0.95));
+      border: 1px solid var(--border);
+    }
+    .load-box.weighted { border-color: var(--cyan); box-shadow: 0 0 18px rgba(0, 229, 255, 0.14); }
+    .load-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .load-step-btn { min-width: 50px; height: 42px; padding: 0 8px; font-weight: 700; font-size: 0.8rem; border-radius: 9px; }
+    .load-step-btn.big-step { border-color: rgba(0, 229, 255, 0.45); color: #b8f6ff; }
+    .load-value-wrap { display: flex; align-items: baseline; gap: 4px; background: var(--bg); border: 1px solid var(--border-hi); border-radius: 10px; padding: 4px 10px; }
+    .load-value-wrap input { width: 78px; border: 0; background: transparent; padding: 2px 0; text-align: center; font-size: 1.35rem; font-weight: 800; color: var(--cyan); font-variant-numeric: tabular-nums; }
+    .load-unit { font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+
+    .zone-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
+    .zone-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 8px; text-align: center; }
+    .zone-box strong { display: block; font-size: 0.72rem; color: var(--cyan); }
+    .zone-box span { font-size: 0.82rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .step-card-list { display: grid; gap: 7px; margin: 10px 0; }
+    .garmin-step-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; font-size: 0.84rem; }
+
+    .garmin-kpi-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin: 12px 0; }
+    .garmin-kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 9px 11px; }
+    .garmin-kpi label { display: block; font-size: 0.66rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 3px; }
+    .garmin-kpi input, .garmin-kpi select { width: 100%; border: 0; background: transparent; padding: 0; font-size: 1.25rem; font-weight: 700; color: var(--cyan); font-variant-numeric: tabular-nums; }
+    .garmin-kpi .static-val { font-size: 1.25rem; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+    .dropzone { border: 1.5px dashed rgba(0, 229, 255, 0.45); border-radius: 11px; padding: 12px; text-align: center; cursor: pointer; background: rgba(6, 18, 38, 0.7); font-size: 0.85rem; color: var(--muted); }
+    .dropzone.dragover { border-color: var(--cyan); color: #fff; background: rgba(2, 132, 199, 0.18); }
+
+    .log-summary-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin-top: 10px; }
+    .log-mini { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+    .log-mini small { display: block; font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .log-mini strong { font-size: 1.05rem; color: var(--cyan); font-variant-numeric: tabular-nums; }
+    .date-mini { padding: 4px 7px; font-size: 0.78rem; min-height: 36px; border-radius: 8px; }
+    .session-card { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 13px; margin-bottom: 10px; }
+    .session-card-head { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { border-bottom: 1px solid rgba(56, 189, 248, 0.14); padding: 6px 5px; text-align: left; }
+    th { color: var(--cyan); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.05em; }
+
+    details.drawer { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 13px; margin-bottom: 12px; }
+    details.drawer > summary { cursor: pointer; font-weight: 700; color: var(--cyan); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
+    .form-grid { display: grid; gap: 9px; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); margin-top: 8px; }
+    .field label { display: block; font-size: 0.68rem; color: var(--muted); text-transform: uppercase; margin-bottom: 3px; }
+    .field input, .field select, .field textarea { width: 100%; }
+
+    .modal-backdrop { position: fixed; inset: 0; z-index: 70; background: rgba(2, 6, 16, 0.88); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; padding: 14px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { width: min(760px, 100%); max-height: 90dvh; overflow-y: auto; background: #07152e; border: 1px solid var(--cyan); border-radius: 16px; padding: 18px; }
+
+    .timer-overlay {
+      position: fixed; inset: 0; z-index: 75;
+      background:
+        linear-gradient(to right, rgba(0, 229, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 229, 255, 0.04) 1px, transparent 1px),
+        rgba(2, 7, 16, 0.9);
+      background-size: 28px 28px;
+      backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .timer-overlay.open { display: flex; }
+    .rt-panel {
+      width: min(720px, 100%);
+      background:
+        linear-gradient(to right, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+        #071326;
+      background-size: 24px 24px;
+      border: 1px solid var(--border-hi);
+      border-radius: 18px;
+      padding: 18px 20px 16px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.75), 0 0 36px rgba(0, 229, 255, 0.14);
+    }
+    .rt-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .rt-title { font-family: "Cinzel", Georgia, serif; font-size: 1rem; font-weight: 900; letter-spacing: 0.14em; color: #eaf6ff; margin: 0 auto; }
+    .rt-stage { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin: 6px 0 12px; }
+    .rt-left { text-align: right; padding-right: 6px; }
+    .rt-total { font-size: 1.35rem; font-weight: 800; color: var(--cyan); font-variant-numeric: tabular-nums; }
+    .rt-right { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-left: 6px; }
+    .rt-chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 7px;
+      font-size: 0.72rem; font-weight: 700; background: rgba(7, 19, 38, 0.92);
+      border: 1px solid var(--border-hi); color: #cbe8ff; font-variant-numeric: tabular-nums;
+    }
+    .rt-chip.warn { border-color: var(--amber); color: #fde68a; }
+    .rt-chip.alert { border-color: var(--red); color: #fecaca; }
+    .rt-chip.ok { border-color: var(--emerald); color: #a7f3d0; }
+    .rt-ring-wrap { position: relative; width: 232px; height: 232px; display: flex; align-items: center; justify-content: center; }
+    .rt-svg { width: 232px; height: 232px; transform: rotate(-90deg); }
+    .rt-ticks { fill: none; stroke: rgba(234, 246, 255, 0.35); stroke-width: 7; stroke-dasharray: 2 7.5; }
+    .rt-bg { fill: none; stroke: rgba(122, 163, 196, 0.18); stroke-width: 9; }
+    .rt-fg { fill: none; stroke: var(--cyan); stroke-width: 9; stroke-linecap: round; filter: drop-shadow(0 0 8px rgba(0,229,255,0.65)); transition: stroke-dashoffset 0.25s linear, stroke 0.2s; }
+    .rt-fg.warn { stroke: var(--amber); filter: drop-shadow(0 0 8px rgba(245,158,11,0.65)); }
+    .rt-fg.done { stroke: var(--emerald); filter: drop-shadow(0 0 8px rgba(16,185,129,0.65)); }
+    .rt-center { position: absolute; text-align: center; }
+    .rt-digits { font-size: 2.8rem; font-weight: 800; color: var(--cyan); font-variant-numeric: tabular-nums; line-height: 1; }
+    .rt-digits.warn { color: #fde68a; }
+    .rt-digits.done { color: #6ee7b7; }
+    .rt-sub { margin-top: 8px; padding: 3px 9px; border-radius: 6px; background: rgba(3, 8, 20, 0.9); border: 1px solid var(--border); font-size: 0.68rem; font-weight: 700; color: var(--muted); }
+    .rt-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 10px 0; }
+    .rt-next { text-align: center; font-size: 0.82rem; color: var(--muted); border-top: 1px solid var(--border); padding-top: 10px; }
+    .rt-next strong { color: var(--text); }
+
+    #toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 80; display: none; align-items: center; gap: 10px; background: #0c2246; border: 1px solid var(--cyan); color: #fff; padding: 10px 14px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); font-size: 0.86rem; }
+    #toast.show { display: flex; }
+    .skill-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+    .step-item { display: flex; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px dashed rgba(56, 189, 248, 0.16); font-size: 0.84rem; }
+    .ex-change-banner {
+      display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      margin: 8px 0; padding: 10px 14px; border-radius: 12px;
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.28), rgba(0, 229, 255, 0.14));
+      border: 1px solid var(--cyan); color: #eaf6ff; font-size: 0.88rem;
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.18);
+    }
+    .ex-change-banner.show { display: flex; }
+    .ex-change-banner.done {
+      border-color: var(--emerald);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(0, 229, 255, 0.1));
+    }
+    .review-kpis { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); margin: 10px 0; }
+    .run-mode-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
+    .run-mode-btn {
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 10px; cursor: pointer; font-weight: 700;
+      font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    .run-mode-btn.active { background: rgba(0, 229, 255, 0.16); border-color: var(--cyan); color: #fff; }
+    .run-today-kpis { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); margin-top: 10px; }
+    .zone-box small { display: block; font-size: 0.64rem; color: var(--muted); margin-top: 2px; }
+    tr.active-week-row { background: rgba(0, 229, 255, 0.1); }
+    tr.active-week-row td:first-child { color: var(--cyan); font-weight: 800; }
+    .climb-phase-badge { font-size: 0.72rem; color: var(--cyan); font-weight: 700; }
+    @media (max-width: 640px) {
+      .rt-stage { grid-template-columns: 1fr; justify-items: center; }
+      .rt-left, .rt-right { text-align: center; align-items: center; padding: 0; flex-direction: row; flex-wrap: wrap; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>SPARTANCALI</h1>
+      <small id="headerMeta">Readiness — • Prossimo: Giorno 1</small>
+    </div>
+    <div id="timerBar" class="timer-bar">
+      <button class="btn timer-extra" onclick="openDailyGate()">Check-in oggi</button>
+      <span id="timerMode" class="timer-extra" style="font-size:0.7rem;color:var(--cyan);font-weight:700;">REC</span>
+      <span id="timerDisplay" class="timer-num" onclick="openTimerOverlay()" title="Apri overlay Rest Timer">02:00</span>
+      <button class="btn timer-extra" onclick="adjustTimer(-15)">-15s</button>
+      <button class="btn timer-extra" onclick="adjustTimer(15)">+15s</button>
+      <button class="btn primary timer-extra" onclick="startRestTimer(adaptive().restSec)">Rec</button>
+      <button class="btn warn timer-extra" onclick="skipRestTimer()" title="Salta recupero e passa alla serie">Skip Rest</button>
+      <button class="btn timer-extra" onclick="stopAllTimers()">Stop</button>
+      <button class="btn" id="timerCompactBtn" onclick="toggleTimerCompact()" title="Riduci a icona con solo il tempo residuo">Icona</button>
+      <div id="timerProgress" class="timer-progress"></div>
+    </div>
+  </header>
+
+  <div class="bio-strip">
+    <div class="bio-bar">
+      <div class="bio-inputs">
+        <div class="bio-chip"><label>Body Bat.</label><input id="gBb" type="number" min="0" max="100" onchange="saveBio()" /></div>
+        <div class="bio-chip"><label>HRV/Sonno</label><select id="gHrv" onchange="saveBio()"><option value="ok">Ok</option><option value="low">Basso</option><option value="high">Alto</option></select></div>
+        <div class="bio-chip"><label>RHR bpm</label><input id="gRhr" type="number" onchange="saveBio()" /></div>
+        <div class="bio-chip"><label>Gin. SX</label><select id="gKnee" onchange="saveBio()"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+        <div class="bio-chip"><label>Peso kg</label><input id="bioWeight" type="number" step="0.1" onchange="saveBio()" /></div>
+        <div class="bio-chip"><label>VO2 Max</label><input id="gVo2" type="number" step="0.1" onchange="saveBio()" /></div>
+        <div class="bio-chip"><label>LTHR bpm</label><input id="gLthr" type="number" onchange="saveBio()" /></div>
+      </div>
+      <div class="row">
+        <span id="bioPillReadiness" class="pill ok">Readiness —</span>
+        <span id="bioPillBackup" class="pill">Backup: —</span>
+        <button class="btn" onclick="document.getElementById('bioPdfInput').click()">PDF Bodystat</button>
+        <input id="bioPdfInput" type="file" accept=".pdf,application/pdf" style="display:none" />
+      </div>
+    </div>
+
+    <details class="drawer" style="margin-top:8px;margin-bottom:0;">
+      <summary>Referto Nutrizionista (BIA Bodystat) & Soglie Fisiologiche</summary>
+      <div class="form-grid">
+        <div class="field"><label>Massa Magra (kg)</label><input id="bioLean" type="number" step="0.1" onchange="saveBio()" /></div>
+        <div class="field"><label>Massa Grassa (%)</label><input id="bioFat" type="number" step="0.1" onchange="saveBio()" /></div>
+        <div class="field"><label>Acqua TBW / ACT (%)</label><input id="bioTbw" type="number" step="0.1" onchange="saveBio()" /></div>
+        <div class="field"><label>ECW / TBW (AEC/ACT)</label><input id="bioEcw" type="number" step="0.01" onchange="saveBio()" /></div>
+        <div class="field"><label>Phase Angle (°)</label><input id="bioPa" type="number" step="0.1" onchange="saveBio()" /></div>
+        <div class="field"><label>Data Referto</label><input id="bioDate" type="date" onchange="saveBio()" /></div>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Passo Soglia (min/km)</label><input id="gPace" placeholder="4:35" onchange="saveBio()" /></div>
+        <div class="field"><label>FC Max (bpm)</label><input id="gMaxHr" type="number" onchange="saveBio()" /></div>
+        <div class="field" style="grid-column: span 2;"><label>Note / Marcatori chiave (solo contesto)</label><input id="bioNotes" onchange="saveBio()" /></div>
+      </div>
+    </details>
+  </div>
+
+  <nav id="tabs">
+    <button class="active" data-tab="dash">Dashboard</button>
+    <button data-tab="cali">Calisthenics</button>
+    <button data-tab="climb">Arrampicata</button>
+    <button data-tab="run">Corsa / Trail</button>
+    <button data-tab="log">Log</button>
+    <button data-tab="meso">Mesociclo</button>
+    <button data-tab="skills">Skills</button>
+  </nav>
+
+  <main>
+    <section id="dash" class="active">
+      <div class="card hero">
+        <div class="row between">
+          <div>
+            <span id="heroPill" class="pill ok">PRESTAZIONE</span>
+            <h2 id="heroTitle" style="margin:6px 0 2px;">Giorno 1 — Push / MU / Panca</h2>
+            <div id="heroSub" style="font-size:0.86rem;color:var(--muted);"></div>
+          </div>
+          <div class="row">
+            <button class="btn primary big" onclick="openTab('cali')">Inizia Calisthenics →</button>
+            <button class="btn big" onclick="openTab('climb')">Anelli / Dita →</button>
+            <button class="btn primary big" onclick="openTab('run')">Corsa / Trail →</button>
+            <button class="btn warn" onclick="promptSkipWorkout()">Skip ⏭</button>
+          </div>
+        </div>
+        <div id="dashAdvisor" class="advisor"></div>
+        <div id="cycleStrip" class="cycle-strip"></div>
+      </div>
+
+      <div class="grid" style="margin-bottom:12px;">
+        <div class="kpi"><div class="kpi-lbl">Readiness</div><div id="kpiScore" class="kpi-val">—</div></div>
+        <div class="kpi"><div class="kpi-lbl">Volume Adatt.</div><div id="kpiVol" class="kpi-val">1.00×</div></div>
+        <div class="kpi"><div class="kpi-lbl">Recupero Cons.</div><div id="kpiRest" class="kpi-val">120s</div></div>
+        <div class="kpi"><div class="kpi-lbl">Sessioni / Skip</div><div id="kpiSes" class="kpi-val">0 / 0</div></div>
+      </div>
+
+      <div class="card">
+        <div class="row between">
+          <h3 style="margin:0;">Calendario Ciclo (clicca per vedere nel Log)</h3>
+          <div class="row">
+            <button class="btn" onclick="shiftCal(-1)">◀</button>
+            <strong id="calLabel" style="color:var(--cyan);min-width:116px;text-align:center;font-size:0.86rem;"></strong>
+            <button class="btn" onclick="shiftCal(1)">▶</button>
+          </div>
+        </div>
+        <div class="cal-grid" id="calDow"></div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+    </section>
+
+    <section id="cali">
+      <div class="card hero">
+        <div class="row between">
+          <div>
+            <span id="caliPill" class="pill">Calisthenics</span>
+            <h3 id="caliTitle" style="margin:6px 0 0;color:#fff;font-size:1rem;">Giorno 1</h3>
+          </div>
+          <div class="row">
+            <select id="caliDaySelect" onchange="setSlotKey(this.value)">
+              <option value="Giorno 1">Giorno 1</option>
+              <option value="Giorno 2">Giorno 2</option>
+              <option value="Giorno 3">Giorno 3</option>
+              <option value="Giorno 4">Giorno 4</option>
+              <option value="Giorno 5">Giorno 5</option>
+              <option value="Riposo">Riposo</option>
+            </select>
+            <label style="font-size:0.78rem;color:var(--muted);display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+              <input type="checkbox" id="autoTimerPopupCb" onchange="state.autoTimerPopup=this.checked;persist(true)" /> Auto-popup timer
+            </label>
+            <button class="btn" onclick="clearCaliDraft()">Svuota bozza</button>
+            <button class="btn warn" onclick="promptSkipWorkout()">Skip ⏭</button>
+            <button class="btn primary" onclick="finishCaliToCard()">Chiudi & Salva Card</button>
+          </div>
+        </div>
+        <div id="caliAdvisor" class="advisor"></div>
+      </div>
+
+      <div id="warmupCard" class="phase-box active-phase">
+        <div class="row between">
+          <div><span class="pill ok">1. Riscaldamento Mirato</span> <strong id="warmupLabel" style="margin-left:6px;"></strong></div>
+          <button class="btn" onclick="toggleWarmup()">Comprimi / Spunta</button>
+        </div>
+        <div id="warmupList" style="margin-top:6px;"></div>
+      </div>
+
+      <div id="caliWorkCard" class="card">
+        <div class="row between" style="margin-bottom:8px;">
+          <span class="pill">2. Esercizi del Giorno</span>
+          <span id="dayCountLabel" style="font-size:0.78rem;color:var(--muted);"></span>
+        </div>
+        <div class="flow-steps" id="flowSteps"></div>
+
+        <div id="flowEmptyRest" style="display:none;padding:18px;text-align:center;color:var(--muted);">
+          Giorno di <strong>Riposo Attivo</strong>: nessun esercizio di carico programmato.
+        </div>
+
+        <div id="exChangeBanner" class="ex-change-banner">
+          <div id="exChangeBannerText"></div>
+          <div class="row">
+            <button class="btn" id="exChangeStayBtn" style="min-height:34px;padding:4px 10px;" onclick="dismissExChangeBanner()">Resta qui</button>
+            <button class="btn primary" id="exChangeActionBtn" style="min-height:34px;padding:4px 12px;" onclick="runExChangeAction()">OK</button>
+          </div>
+        </div>
+        <div class="flow-main" id="flowMain">
+          <div class="row between">
+            <div>
+              <span id="flowTypeBadge" class="pill">TENUTA</span>
+              <span id="flowSetBadge" class="pill">SERIE 1/3</span>
+              <span id="flowLoadBadge" class="pill ok" style="display:none;">ZAVORRA / CARICO</span>
+            </div>
+            <div class="row">
+              <button class="btn" onclick="openNoteModal()">📝 Nota Tecnica</button>
+              <a id="flowYtBtn" class="btn" href="https://www.youtube.com" target="_blank" rel="noopener">▶ Video YouTube</a>
+            </div>
+          </div>
+
+          <h2 id="flowExTitle" style="margin:10px 0 4px;">Handstand (muro/libera)</h2>
+          <div style="font-size:0.84rem;color:var(--muted);" id="flowMetrics"></div>
+
+          <div id="loadBox" class="load-box">
+            <div>
+              <strong id="loadLabel" style="font-size:0.84rem;color:var(--cyan);">Sovraccarico / Carico</strong>
+              <div id="loadHint" style="font-size:0.74rem;color:var(--muted);">0 kg = corpo libero • Ultimo: —</div>
+            </div>
+            <div class="load-controls">
+              <button class="btn load-step-btn big-step" onclick="nudgeKg(-2.5)">-2.5</button>
+              <button class="btn load-step-btn" onclick="nudgeKg(-1)">-1</button>
+              <div class="load-value-wrap">
+                <input id="flowKg" type="number" step="0.5" min="0" value="0" onchange="onKgChange(this.value)" />
+                <span class="load-unit">kg</span>
+              </div>
+              <button class="btn load-step-btn" onclick="nudgeKg(1)">+1</button>
+              <button class="btn load-step-btn big-step" onclick="nudgeKg(2.5)">+2.5</button>
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:10px;">
+            <span style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;">Contesto:</span>
+            <button class="tag-btn active" data-ctx="Fresco" onclick="setCtx(this)">Fresco</button>
+            <button class="tag-btn" data-ctx="Post-Corsa" onclick="setCtx(this)">Post-Corsa</button>
+            <button class="tag-btn" data-ctx="Assistito" onclick="setCtx(this)">Assistito</button>
+            <span style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;margin-left:8px;">Qualità:</span>
+            <button class="tag-btn active" data-q="Pulita" onclick="setQual(this)">Pulita</button>
+            <button class="tag-btn" data-q="Sporca" onclick="setQual(this)">Sporca</button>
+            <button class="tag-btn" data-q="Cedimento" onclick="setQual(this)">Cedimento</button>
+          </div>
+
+          <div id="isoPanel" style="text-align:center;margin:14px 0 6px;">
+            <div id="isoState" style="font-size:0.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;">Pronto (10s setup all'avvio)</div>
+            <div id="isoClock" class="clock-big">25s</div>
+            <div class="row" style="justify-content:center;margin-top:10px;">
+              <button class="btn primary big" onclick="startIsoSetup()">Avvia (10s)</button>
+              <button class="btn warn big" onclick="stopIsoHold()">Stop</button>
+              <button class="btn" onclick="nudgeVal(-2)">-2s</button>
+              <button class="btn" onclick="nudgeVal(-1)">-1s</button>
+              <button class="btn" onclick="nudgeVal(1)">+1s</button>
+              <button class="btn primary big" onclick="confirmFlowSet()">✓ Conferma Serie</button>
+            </div>
+          </div>
+
+          <div id="repPanel" style="display:none;text-align:center;margin:14px 0 6px;">
+            <div style="font-size:0.78rem;color:var(--muted);text-transform:uppercase;">Ripetizioni chiuse</div>
+            <div id="repPickRow" class="pick-row"></div>
+            <div class="row" style="justify-content:center;">
+              <button class="btn" onclick="nudgeVal(-1)">-1</button>
+              <input id="repInput" type="number" min="0" style="width:84px;text-align:center;font-size:1.1rem;font-weight:700;" onchange="setFlowVal(Number(this.value))" />
+              <button class="btn" onclick="nudgeVal(1)">+1</button>
+              <button class="btn primary big" onclick="confirmFlowSet()">✓ Conferma Serie</button>
+            </div>
+          </div>
+
+          <details style="margin-top:10px;">
+            <summary style="cursor:pointer;font-size:0.78rem;color:var(--muted);">Opzioni secondarie (RPE, Recupero, Ginocchio SX)</summary>
+            <div class="form-grid">
+              <div class="field"><label>RPE</label><input id="flowRpe" type="number" step="0.5" min="1" max="10" value="7" /></div>
+              <div class="field"><label>Recupero (s)</label><input id="flowRestSec" type="number" step="15" value="120" /></div>
+              <div class="field"><label>Ginocchio SX</label><select id="flowKnee"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+            </div>
+          </details>
+        </div>
+        <div id="flowStatus" style="font-size:0.84rem;color:var(--muted);">Pronto.</div>
+      </div>
+
+      <div id="cooldownCard" class="phase-box">
+        <div class="row between">
+          <div><span class="pill">3. Defaticante Mirato</span> <strong id="cooldownLabel" style="margin-left:6px;"></strong></div>
+          <span id="cooldownDoneBadge" style="font-size:0.76rem;color:var(--muted);"></span>
+        </div>
+        <div id="cooldownList" style="margin-top:6px;"></div>
+      </div>
+    </section>
+
+    <section id="climb">
+      <div class="card hero">
+        <div class="row between">
+          <div>
+            <span class="pill ok">Condizionamento Maggio • Anelli 30–10mm</span>
+            <h2 style="margin:6px 0 2px;">Arrampicata a Secco (Integrazione Calisthenics)</h2>
+            <div id="climbSubtitle" style="font-size:0.86rem;color:var(--muted);"></div>
+          </div>
+          <div class="row">
+            <select id="climbDaySelect" onchange="state.climbSlot=this.value;state.climbDraft.exIdx=0;state.climbDraft.rep=1;persist(true);renderClimb()">
+              <option value="Giorno 1">Giorno 1 (Coda)</option>
+              <option value="Giorno 2">Giorno 2 (Pre/Leggero)</option>
+              <option value="Giorno 3">Giorno 3 (Antagonisti)</option>
+              <option value="Giorno 4">Giorno 4 (Focus Dita)</option>
+              <option value="Giorno 5">Giorno 5 (Open Hand)</option>
+            </select>
+            <button class="btn primary big" onclick="openClimbSaveModal()">Salva Sessione Climb</button>
+          </div>
+        </div>
+        <div id="climbGuardAdvisor" class="advisor"></div>
+      </div>
+
+      <div class="card">
+        <div class="row between" style="margin-bottom:8px;">
+          <span class="pill">Protocolli del Giorno</span>
+          <span id="climbDraftCount" style="font-size:0.78rem;color:var(--muted);">0 blocchi in bozza</span>
+        </div>
+        <div id="climbStepsChips" class="flow-steps"></div>
+        <div class="flow-main" id="climbFlowBox">
+          <div class="row between">
+            <div>
+              <span id="climbEdgePill" class="pill">TACCA 25mm</span>
+              <span id="climbGripPill" class="pill ok">HALF CRIMP</span>
+            </div>
+            <div class="row">
+              <button class="btn mini" id="climbInfoBtn">ⓘ Guida</button>
+              <a id="climbYtBtn" class="btn mini primary" target="_blank" rel="noopener">▶ Video</a>
+            </div>
+          </div>
+          <h2 id="climbExTitle" style="margin:10px 0 4px;">Repeater 7:3 Anelli</h2>
+          <div id="climbExMeta" style="font-size:0.84rem;color:var(--muted);"></div>
+
+          <div class="form-grid" style="margin-top:10px;">
+            <div class="field"><label>Tacca (mm)</label>
+              <select id="climbEdgeMm"><option value="30">30 mm</option><option value="25">25 mm</option><option value="20">20 mm</option><option value="15">15 mm</option><option value="10">10 mm</option></select>
+            </div>
+            <div class="field"><label>Zavorra / Scarico (kg)</label><input id="climbKg" type="number" step="0.5" value="0" /></div>
+            <div class="field"><label>RPE Dita</label><input id="climbRpe" type="number" step="0.5" min="1" max="10" value="7" /></div>
+            <div class="field"><label>Fastidio Tendini (0–3)</label><select id="climbTendon"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+          </div>
+
+          <div style="text-align:center;margin:14px 0 6px;">
+            <div id="climbTimerState" style="font-size:0.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;">Repeater 7s ON / 3s OFF • Pronto</div>
+            <div id="climbClock" class="clock-big">07s</div>
+            <div class="row" style="justify-content:center;margin-top:10px;">
+              <button class="btn primary big" onclick="startClimbRepeater(7,3,6)">Avvia 7:3 (×6)</button>
+              <button class="btn" onclick="startClimbRepeater(10,5,5)">Max 10:5 (×5)</button>
+              <button class="btn warn" onclick="stopClimbTimer()">Stop</button>
+              <button class="btn primary big" onclick="logClimbBlock()">✓ Registra Blocco</button>
+            </div>
+          </div>
+          <div id="climbStatus" style="font-size:0.84rem;color:var(--muted);"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Roadmap Condizionamento Gennaio → Maggio</h3>
+        <div class="grid">
+          <div class="kpi"><div class="kpi-lbl">Gen–Feb</div><div class="kpi-val" style="font-size:1rem;">Base 30–20mm</div><small style="color:var(--muted)">Tendini & Half Crimp</small></div>
+          <div class="kpi"><div class="kpi-lbl">Mar–Apr</div><div class="kpi-val" style="font-size:1rem;">Forza 15–10mm</div><small style="color:var(--muted)">7:3 & Isometrie</small></div>
+          <div class="kpi"><div class="kpi-lbl">Pre-Maggio</div><div class="kpi-val" style="font-size:1rem;">Taper -60%</div><small style="color:var(--muted)">Pelle & Freschezza</small></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="run">
+      <div class="card hero">
+        <div class="row between">
+          <div>
+            <span id="runZoneBadge" class="pill ok">CORSA / TRAIL</span>
+            <h2 id="runCardTitle" style="margin:6px 0 2px;">Uscita di Oggi</h2>
+            <div id="runTodaySubtitle" style="font-size:0.86rem;color:var(--muted);"></div>
+          </div>
+          <div class="row">
+            <select id="runFlowType" onchange="state.runFlowManual=this.value;persist();renderRunFlow();">
+              <option value="auto">Auto (da Giorno & Readiness)</option>
+              <option value="continuous">Corsa Continua (Z2)</option>
+              <option value="intervals">Ripetute (Soglia Z4)</option>
+              <option value="varied">Ritmo Variato (Z2→Z4)</option>
+            </select>
+            <select id="trailGoal" onchange="updateTrailGoal(this.value)"><option value="20">Obiettivo 20 km</option><option value="25">Obiettivo 25 km</option></select>
+          </div>
+        </div>
+        <div id="runTodayKpis" class="run-today-kpis"></div>
+        <div id="runAdvisor" class="advisor"></div>
+      </div>
+
+      <div class="run-mode-tabs">
+        <button id="runTabPreBtn" class="run-mode-btn active" onclick="setRunSubTab('pre')">1. Pre-Corsa (Piano & Garmin)</button>
+        <button id="runTabPostBtn" class="run-mode-btn" onclick="setRunSubTab('post')">2. Post-Corsa (Import & Log)</button>
+      </div>
+
+      <div id="runSubPre">
+        <div class="card">
+          <div class="row between" style="margin-bottom:8px;">
+            <div>
+              <span class="pill">Piano Garmin Connect</span>
+              <strong id="garminFlowHeading" style="margin-left:6px;font-size:0.95rem;">Struttura Garmin Connect</strong>
+            </div>
+            <div class="row">
+              <button class="btn primary" onclick="copyGarminWorkout()">Copia per Garmin</button>
+              <button class="btn" onclick="prepareRunPostFromPlan()">Precompila Post-Corsa →</button>
+            </div>
+          </div>
+          <div id="garminStepsList" class="step-card-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="row between" style="margin-bottom:6px;">
+            <h3 style="margin:0;">Zone FC (da LTHR)</h3>
+            <span id="lthrHint" style="font-size:0.76rem;color:var(--muted);">Riferimento indicativo su fascia cardio</span>
+          </div>
+          <div id="zoneStrip" class="zone-strip"></div>
+          <details class="drawer" style="margin-top:10px;margin-bottom:0;">
+            <summary>Modifica soglie fisiologiche (VO2 Max, LTHR, FC Max, Passo Soglia)</summary>
+            <div class="form-grid" style="margin-top:8px;">
+              <div class="field"><label>VO2 Max</label><input id="runVo2" type="number" step="0.1" onchange="syncPhysFromRun()" /></div>
+              <div class="field"><label>Soglia FC / LTHR (bpm)</label><input id="runLthr" type="number" onchange="syncPhysFromRun()" /></div>
+              <div class="field"><label>FC Max (bpm)</label><input id="runMaxHr" type="number" onchange="syncPhysFromRun()" /></div>
+              <div class="field"><label>Passo Soglia (min/km)</label><input id="runThrPace" placeholder="4:35" onchange="syncPhysFromRun()" /></div>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div id="runSubPost" style="display:none;">
+        <div class="card">
+          <div id="garminDrop" class="dropzone">Trascina qui un file Garmin (.GPX, .TCX, .JSON) oppure clicca • <em>File .FIT: esporta GPX/TCX da Garmin Connect o compila i campi</em></div>
+          <input id="garminInput" type="file" accept=".gpx,.tcx,.fit,.json,.txt" style="display:none" />
+
+          <div class="garmin-kpi-grid">
+            <div class="garmin-kpi"><label>Distanza (km)</label><input id="runKm" type="number" step="0.01" oninput="onRunFieldEdit()" /></div>
+            <div class="garmin-kpi"><label>Tempo (hh:mm:ss)</label><input id="runTime" placeholder="01:12:30" oninput="onRunFieldEdit()" /></div>
+            <div class="garmin-kpi"><label>Passo medio</label><div id="runPaceCalc" class="static-val">—</div></div>
+            <div class="garmin-kpi"><label>D+ (m)</label><input id="runGain" type="number" oninput="onRunFieldEdit()" /></div>
+            <div class="garmin-kpi"><label>FC Media</label><input id="runHr" type="number" oninput="onRunFieldEdit()" /></div>
+            <div class="garmin-kpi"><label>RPE</label><input id="runRpe" type="number" step="0.5" min="1" max="10" value="7" oninput="onRunFieldEdit()" /></div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field"><label>Data</label><input id="runDate" type="date" oninput="onRunFieldEdit()" /></div>
+            <div class="field"><label>Titolo uscita</label><input id="runTitle" value="Trail / Corsa" oninput="onRunFieldEdit()" /></div>
+            <div class="field"><label>Terreno</label><select id="runTerrain" onchange="onRunFieldEdit()"><option>Sentiero</option><option>Asfalto</option><option>Tecnico</option><option>Fango</option></select></div>
+            <div class="field"><label>Ginocchio SX (0–3)</label><select id="runKnee" onchange="onRunFieldEdit()"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+          </div>
+          <div class="field" style="margin-top:8px;">
+            <label>Note uscita</label>
+            <input id="runNotes" placeholder="Sensazioni, salite, discesa tecnica..." oninput="onRunFieldEdit()" />
+          </div>
+
+          <div id="runEleWrap" style="margin-top:10px;display:none;">
+            <div style="font-size:0.68rem;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Profilo Altimetrico (GPX)</div>
+            <svg id="runEleSvg" viewBox="0 0 400 72" style="width:100%;height:72px;background:#050f22;border:1px solid var(--border);border-radius:9px;"></svg>
+          </div>
+
+          <div class="row between" style="margin-top:12px;">
+            <span id="runSaveState" style="font-size:0.8rem;color:var(--muted);">Pronto</span>
+            <div class="row">
+              <button class="btn" onclick="resetRunDraft()">Svuota bozza</button>
+              <button id="runSaveBtn" class="btn primary big" onclick="saveRunCard()">Salva nuova uscita nel Log</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <details class="drawer">
+        <summary>Progressione 14 Settimane (settimana attiva evidenziata)</summary>
+        <div class="table-wrap" style="margin-top:10px;">
+          <table>
+            <thead><tr><th>Sett.</th><th>G2 Soglia/D+</th><th>G4 Z2</th><th>G5 Lungo</th><th>Tempo</th><th>Fatto</th></tr></thead>
+            <tbody id="runTableBody"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section id="log">
+      <div class="card hero">
+        <div class="row between">
+          <div class="row">
+            <button class="btn primary big" onclick="openNewSessionModal()">+ Nuovo Allenamento</button>
+            <select id="logFilter" onchange="renderLogFeed()">
+              <option value="all">Tutti</option>
+              <option value="cali">Calisthenics</option>
+              <option value="climb">Arrampicata</option>
+              <option value="run">Corsa / Trail</option>
+              <option value="skill">Skill / Isometria</option>
+              <option value="moved">Solo spostate</option>
+            </select>
+            <button id="logMovedBtn" class="btn" onclick="toggleMovedFilter()">Spostate (0)</button>
+            <select id="logPeriod" onchange="renderLogFeed()">
+              <option value="all">Tutto lo storico</option>
+              <option value="7">Ultimi 7 giorni</option>
+              <option value="14">Ultimi 14 giorni</option>
+              <option value="30">Ultimi 30 giorni</option>
+            </select>
+            <div class="search-wrap">
+              <input id="logSearch" placeholder="Cerca esercizio, data, note..." oninput="renderLogFeed()" style="min-width:195px;" />
+              <button class="search-clear" type="button" onclick="clearLogSearch()" title="Svuota ricerca">×</button>
+            </div>
+          </div>
+          <button class="btn" onclick="copyLastCoachBrief()">Copia Coach</button>
+        </div>
+        <div id="logSummary" class="log-summary-grid"></div>
+      </div>
+
+      <div id="logFeed"></div>
+
+      <details class="drawer">
+        <summary>Backup, Cartella Destinazione & Ripristino JSON</summary>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn primary" onclick="chooseSaveFolder()">Scegli cartella</button>
+          <button class="btn primary" onclick="saveLogToFolder()">Salva in cartella</button>
+          <button class="btn" onclick="exportJSON()">Esporta JSON</button>
+          <button class="btn" onclick="document.getElementById('importFile').click()">Importa JSON</button>
+          <input id="importFile" type="file" accept=".json,application/json" style="display:none" onchange="importJSON(event)" />
+          <button class="btn warn" onclick="resetAllData()">Reset</button>
+        </div>
+        <div id="backupMsg" style="font-size:0.82rem;color:var(--muted);margin-top:8px;">Auto-salvataggio locale attivo.</div>
+      </details>
+    </section>
+
+    <section id="meso">
+      <div class="card hero">
+        <div class="row between">
+          <div>
+            <span class="pill">Mesociclo</span>
+            <h3 style="margin:6px 0 0;color:#fff;">Schede Calisthenics & Arrampicata (Modifica Inline)</h3>
+          </div>
+          <div class="row">
+            <select id="mesoPhase" onchange="state.mesoPhase=this.value;persist()">
+              <option value="Accumulo (Sett. 1-4)">Accumulo (Sett. 1-4)</option>
+              <option value="Intensificazione (Sett. 5-8)">Intensificazione (Sett. 5-8)</option>
+              <option value="Specifico / Trail (Sett. 9-12)">Specifico / Trail (Sett. 9-12)</option>
+              <option value="Scarico / Deload">Scarico / Deload</option>
+            </select>
+            <button class="btn primary" onclick="applyAdaptiveToMesocycle()">Applica Adattamento</button>
+            <button class="btn" onclick="resetCaliOverrides()">Reset Preset</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row between" style="margin-bottom:6px;">
+          <h3 style="margin:0;">1. Scheda Calisthenics</h3>
+          <span class="climb-phase-badge">Forza / Skill / Zavorre</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Giorno</th><th>Esercizio</th><th>Tipo</th><th>Serie</th><th>Target</th><th>Kg</th><th>RPE</th><th>Rec.</th><th></th></tr></thead>
+            <tbody id="caliBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row between" style="margin-bottom:6px;">
+          <h3 style="margin:0;">2. Scheda Arrampicata a Secco (Anelli 30–10mm)</h3>
+          <span class="climb-phase-badge">Condizionamento Maggio • Anti-Sovrapposizione</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Giorno</th><th>Protocollo</th><th>Presa</th><th>Tacca mm</th><th>Serie</th><th>Target</th><th>Kg</th><th>RPE</th><th>Rec.</th><th></th></tr></thead>
+            <tbody id="climbMesoBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Commenti & Ricalibrazione Coach</h3>
+        <div class="field">
+          <label>Esigenze particolari (viaggi, fastidi, stanchezza, attrezzatura)</label>
+          <textarea id="mesoNotes" rows="3" onchange="state.mesoNotes=this.value;persist()"></textarea>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button class="btn primary" onclick="copyLastCoachBrief()">Copia briefing ricalibrazione</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="skills"><div id="skillsGrid" class="skill-grid"></div></section>
+  </main>
+
+  <div id="timerOverlay" class="timer-overlay" onclick="if(event.target===this) closeTimerOverlay()">
+    <div class="rt-panel">
+      <div class="rt-head">
+        <div class="rt-title">SPARTANCALI — REST TIMER</div>
+        <button class="btn" onclick="closeTimerOverlay()">Riduci ▾</button>
+      </div>
+      <div class="rt-stage">
+        <div class="rt-left">
+          <div id="rtTotalNum" class="rt-total">120s</div>
+          <div style="font-size:0.65rem;letter-spacing:0.08em;color:var(--muted);">TOTAL</div>
+        </div>
+        <div class="rt-ring-wrap">
+          <svg class="rt-svg" viewBox="0 0 232 232">
+            <circle class="rt-ticks" cx="116" cy="116" r="106"></circle>
+            <circle class="rt-bg" cx="116" cy="116" r="94"></circle>
+            <circle id="rtFg" class="rt-fg" cx="116" cy="116" r="94" stroke-dasharray="590.62" stroke-dashoffset="0"></circle>
+          </svg>
+          <div class="rt-center">
+            <div id="rtDigits" class="rt-digits">02:00</div>
+            <div id="rtSub" class="rt-sub">RECUPERO • SERIE 1/3</div>
+          </div>
+        </div>
+        <div class="rt-right">
+          <div id="rtGoalChip" class="rt-chip">REST ACTIVE • GOAL: 120s</div>
+          <div id="rtSxChip" class="rt-chip ok">⚠ SX: KNEE SAFE (0/3)</div>
+        </div>
+      </div>
+      <div class="rt-controls">
+        <button class="btn" onclick="adjustTimer(-15)">-15s</button>
+        <button class="btn" onclick="adjustTimer(15)">+15s</button>
+        <button class="btn primary" id="rtPauseBtn" onclick="toggleRestPause()">▶ RECUPERO</button>
+        <button class="btn warn" onclick="skipRestTimer()">SKIP REST ⏭</button>
+        <button class="btn danger" onclick="stopAllTimers()">STOP ■</button>
+        <button class="btn" onclick="adjustTimer(30)">+30s</button>
+      </div>
+      <div id="rtNext" class="rt-next">PROSSIMA SERIE: <strong>—</strong></div>
+    </div>
+  </div>
+
+  <div id="dailyGateModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="row between">
+        <div>
+          <span class="pill ok">Check-in Giornaliero Garmin</span>
+          <h2 style="margin:6px 0 0;">Parametri del Giorno</h2>
+        </div>
+        <span id="gateScorePill" class="pill ok">Readiness —</span>
+      </div>
+      <div class="form-grid" style="margin-top:12px;">
+        <div class="field"><label>Body Battery (0–100)</label><input id="gateBb" type="number" min="0" max="100" oninput="previewGate()" /></div>
+        <div class="field"><label>HRV / Sonno</label><select id="gateHrv" onchange="previewGate()"><option value="ok">Ok</option><option value="low">Basso</option><option value="high">Alto</option></select></div>
+        <div class="field"><label>FC Riposo (RHR)</label><input id="gateRhr" type="number" oninput="previewGate()" /></div>
+        <div class="field"><label>Ginocchio SX (0–3)</label><select id="gateKnee" onchange="previewGate()"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+        <div class="field"><label>Peso mattina (kg)</label><input id="gateWeight" type="number" step="0.1" /></div>
+      </div>
+      <div id="gatePreview" class="advisor" style="margin-top:12px;"></div>
+      <div class="row between" style="margin-top:14px;">
+        <button class="btn" onclick="skipDailyGate()">Usa ultimi dati</button>
+        <button class="btn primary big" onclick="applyDailyGate()">Applica & Vai al Dashboard →</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="noteModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="row between">
+        <h3 id="noteModalTitle" style="margin:0;">Nota Tecnica</h3>
+        <button class="btn" onclick="document.getElementById('noteModal').classList.remove('open')">Chiudi</button>
+      </div>
+      <div id="noteModalCue" class="advisor" style="margin:10px 0;"></div>
+      <div id="noteEditorWrap" class="field">
+        <label>Nota personale rapida per questo esercizio</label>
+        <textarea id="noteModalInput" rows="3"></textarea>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn primary" id="noteSaveBtn" onclick="saveExNote()">Salva Nota</button>
+        <a id="noteModalYt" class="btn" target="_blank" rel="noopener">▶ Apri su YouTube</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="newSesModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="row between">
+        <h3 style="margin:0;">Nuova Sessione nel Log</h3>
+        <button class="btn" onclick="document.getElementById('newSesModal').classList.remove('open')">Chiudi</button>
+      </div>
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="field"><label>Tipo</label><select id="nsType" onchange="renderNewSesHint()"><option value="cali">Calisthenics</option><option value="climb">Arrampicata</option><option value="run">Corsa / Trail</option><option value="skill">Skill / Isometria (es. Human Flag)</option></select></div>
+        <div class="field"><label>Data</label><input id="nsDate" type="date" /></div>
+        <div class="field"><label>Titolo</label><input id="nsTitle" placeholder="Es. Trazioni Zavorrate & Panca" /></div>
+        <div class="field"><label>Ginocchio SX</label><select id="nsKnee"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+      </div>
+      <div id="nsFields" class="form-grid" style="margin-top:10px;"></div>
+      <div class="field" style="margin-top:10px;"><label>Note</label><input id="nsNotes" placeholder="Sensazioni, qualità, contesto..." /></div>
+      <div class="row" style="margin-top:12px;">
+        <button class="btn primary big" onclick="createSessionFromModal()">Salva Card</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="editCardModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="row between">
+        <h3 id="ecModalTitle" style="margin:0;">Modifica Sessione nel Log</h3>
+        <button class="btn" onclick="closeEditCardModal()">Chiudi</button>
+      </div>
+      <div id="ecReviewKpis" class="review-kpis" style="display:none;"></div>
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="field"><label>Data</label><input id="ecDate" type="date" /></div>
+        <div class="field"><label>Titolo</label><input id="ecTitle" /></div>
+        <div class="field"><label>Ginocchio SX</label><select id="ecKnee"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+        <div class="field"><label>RPE Medio</label><input id="ecRpe" type="number" step="0.5" min="1" max="10" /></div>
+      </div>
+      <div class="field" style="margin-top:8px;"><label>Note</label><input id="ecNotes" /></div>
+      <div id="ecRunFields" style="display:none;margin-top:10px;">
+        <h3 style="margin-bottom:6px;">Dati Corsa / Trail</h3>
+        <div class="form-grid">
+          <div class="field"><label>Km</label><input id="ecKm" type="number" step="0.01" /></div>
+          <div class="field"><label>Tempo</label><input id="ecTime" placeholder="01:00:00" /></div>
+          <div class="field"><label>Passo</label><input id="ecPace" placeholder="5:00/km" /></div>
+          <div class="field"><label>D+ (m)</label><input id="ecGain" type="number" /></div>
+          <div class="field"><label>FC Media</label><input id="ecHr" /></div>
+          <div class="field"><label>Terreno</label><input id="ecTerrain" /></div>
+        </div>
+      </div>
+      <div id="ecRowsWrap" style="margin-top:12px;">
+        <div class="row between" style="margin-bottom:6px;">
+          <h3 style="margin:0;">Serie / Esercizi</h3>
+          <button class="btn" onclick="addEditCardRow()">+ Aggiungi serie</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Esercizio</th><th>Serie</th><th>Tipo</th><th>Rip/Sec</th><th>Kg</th><th>RPE</th><th>Qualità</th><th></th></tr></thead>
+            <tbody id="ecRowsBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="row between" style="margin-top:14px;">
+        <button class="btn" id="ecCancelBtn" onclick="closeEditCardModal()">Annulla</button>
+        <button class="btn primary big" id="ecSaveBtn" onclick="saveEditCardModal()">Salva Modifiche</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast">
+    <span id="toastText">Azione eseguita</span>
+    <button class="btn" id="toastUndoBtn" style="min-height:32px;padding:4px 10px;" onclick="performUndo()">Annulla</button>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "spartancali_v24_state";
+    const LEGACY_KEYS = ["spartancali_v23_state", "spartancali_v22_state", "spartancali_v21_state", "spartancali_v20_state", "spartancali_v19_state", "spartancali_v18_state", "spartancali_v17_state"];
+    const SLOTS = ["Giorno 1", "Giorno 2", "Giorno 3", "Giorno 4", "Giorno 5", "Riposo"];
+    const SLOT_META = {
+      "Giorno 1": "Push / MU / Panca",
+      "Giorno 2": "Flag Base (L0–L1) & Trail Soglia",
+      "Giorno 3": "Front/Back Lever & Stacco",
+      "Giorno 4": "Menisco SX Safe & Trail Z2",
+      "Giorno 5": "Mix & Lungo Trail",
+      "Riposo": "Riposo Attivo"
+    };
+    const DAY_PROTOCOLS = {
+      "Giorno 1": {
+        warmup: [
+          { t: "Polsi + plank 30s", desc: "Circonduzioni lente dei polsi e tenuta plank con spalle attive.", yt: "wrist warmup mobility plank" },
+          { t: "Mobilità scapolare 2×12", desc: "Protrazione/retrazione ed elevazione/depressione scapolare controllata.", yt: "scapular mobility drills" },
+          { t: "Hang attivo 2×20s", desc: "Decompressione e attivazione dorsale alla sbarra a gomiti tesi.", yt: "active dead hang pull up bar" }
+        ],
+        cooldown: [
+          { t: "Stretch pettorali 2×45s", desc: "Allungamento dolce del gran pettorale al muro o stipite.", yt: "wall pec stretch mobility" },
+          { t: "Child's pose 60s", desc: "Scarico dorsale e lombare con respirazione lenta.", yt: "child pose stretch breathing" },
+          { t: "Respiro 4-6 (2 min)", desc: "Inspira 4s, espira 6s per favorire il recupero parasimpatico.", yt: "4-6 breathing recovery" }
+        ]
+      },
+      "Giorno 2": {
+        warmup: [
+          { t: "Side plank 2×15s/lato", desc: "Attivazione obliqui e spalla d'appoggio per Human Flag.", yt: "side plank form progression" },
+          { t: "Mobilità caviglia/ginocchio SX", desc: "Dorsiflessione controllata senza dolore articolare.", yt: "ankle dorsiflexion knee mobility" },
+          { t: "Glute bridge 2×15", desc: "Attivazione glutei e stabilità del bacino.", yt: "glute bridge form" }
+        ],
+        cooldown: [
+          { t: "Scarico obliqui 2×40s", desc: "Allungamento laterale controllato del tronco.", yt: "side stretch obliques" },
+          { t: "Foam roll polpacci", desc: "Rilascio miofasciale di soleo e gastrocnemio.", yt: "calf foam rolling" },
+          { t: "Check ginocchio SX", desc: "Valuta eventuale gonfiore o fastidio post-corsa.", yt: "knee pain check recovery" }
+        ]
+      },
+      "Giorno 3": {
+        warmup: [
+          { t: "Scapular pull-ups 2×8", desc: "Depressione scapolare pura prima delle leve.", yt: "scapular pull ups form" },
+          { t: "Thoracic ext 2×10", desc: "Estensione toracica su foam roller o panca.", yt: "thoracic extension mobility" },
+          { t: "Hollow body 2×20s", desc: "Lombare aderente a terra e core compatto.", yt: "hollow body hold form" }
+        ],
+        cooldown: [
+          { t: "Decompressione lombare 60s", desc: "Scarico passivo della colonna.", yt: "lower back decompression stretch" },
+          { t: "Stretch bicipiti 2×30s", desc: "Allungamento morbido del bicipite brachiale.", yt: "bicep stretch mobility" },
+          { t: "Psoas lunge 2×40s", desc: "Apertura flessori dell'anca.", yt: "hip flexor lunge stretch" }
+        ]
+      },
+      "Giorno 4": {
+        warmup: [
+          { t: "Glute bridge 2×15", desc: "Attivazione glutei a basso impatto.", yt: "glute bridge activation" },
+          { t: "Box squat a vuoto 2×8", desc: "Controllo del tracking del ginocchio SX sul box.", yt: "box squat knee friendly" },
+          { t: "Check SX (stop se ≥ 2)", desc: "In presenza di dolore ≥ 2 evita carichi/impatti.", yt: "knee meniscus rehab exercises" }
+        ],
+        cooldown: [
+          { t: "Stretch femorali 2×45s", desc: "Allungamento morbido della catena posteriore.", yt: "hamstring stretch mobility" },
+          { t: "Anca 90/90 60s", desc: "Rotazione interna ed esterna dell'anca.", yt: "90 90 hip mobility" },
+          { t: "Scarico/ghiaccio SX se ≥ 1", desc: "Gestione locale del fastidio articolare.", yt: "knee ice recovery protocol" }
+        ]
+      },
+      "Giorno 5": {
+        warmup: [
+          { t: "Flow articolare 4 min", desc: "Mobilità dinamica su spalle, bacino e caviglie.", yt: "full body joint mobility flow" },
+          { t: "2 giri leggeri hang+push+squat", desc: "Attivazione generale a basso RPE.", yt: "calisthenics warmup circuit" },
+          { t: "Presa & core", desc: "Preparazione avambracci e parete addominale.", yt: "grip strength warmup" }
+        ],
+        cooldown: [
+          { t: "Decompressione 90s", desc: "Scarico finale alla sbarra.", yt: "dead hang recovery" },
+          { t: "Spalle & bacino 2 min", desc: "Mobilità dolce per chiudere la settimana.", yt: "shoulder hip cooldown stretch" },
+          { t: "Nota qualità", desc: "Annota sensazioni tecniche e recupero.", yt: "workout reflection notes" }
+        ]
+      },
+      "Riposo": {
+        warmup: [{ t: "Camminata 5 min", desc: "Attivazione blanda per recupero attivo.", yt: "active recovery walk" }],
+        cooldown: [{ t: "Mobilità dolce 5 min", desc: "Respirazione e allungamenti leggeri.", yt: "gentle mobility cooldown" }]
+      }
+    };
+    const CALI_BASE = [
+      { day: "Giorno 1", ex: "Handstand (muro/libera)", kind: "sec", sets: 3, target: 25, kg: 0, weighted: false, rpe: 7, rest: 120, cue: "Dita aperte, hollow body, spinta attiva.", yt: "handstand form cues tutorial" },
+      { day: "Giorno 1", ex: "Trazioni Zavorrate / Muscle-up", kind: "rep", sets: 4, target: 4, kg: 10, weighted: true, rpe: 7.5, rest: 150, cue: "Trazione a C, transizione esplosiva.", yt: "weighted pull up muscle up progression" },
+      { day: "Giorno 1", ex: "Panca Piana", kind: "rep", sets: 4, target: 6, kg: 70, weighted: true, rpe: 7, rest: 150, cue: "Scapole addotte, fermo controllato.", yt: "bench press form cues" },
+      { day: "Giorno 1", ex: "Push-up Zavorrati", kind: "rep", sets: 3, target: 10, kg: 15, weighted: true, rpe: 7, rest: 120, cue: "Core rigido, zavorra centrata.", yt: "weighted push up form cues" },
+      { day: "Giorno 2", ex: "Side Plank + Spinta Scapolare (Flag L0)", kind: "sec", sets: 3, target: 25, kg: 0, weighted: false, rpe: 6.5, rest: 90, cue: "Gomito basso spinge, bacino alto.", yt: "side plank scapular push human flag" },
+      { day: "Giorno 2", ex: "Human Flag Assistita (L1)", kind: "sec", sets: 4, target: 10, kg: 0, weighted: false, rpe: 7, rest: 120, cue: "Braccio basso spinge, alto tira.", yt: "human flag progression L1 tutorial" },
+      { day: "Giorno 3", ex: "Front Lever", kind: "sec", sets: 4, target: 10, kg: 0, weighted: false, rpe: 7.5, rest: 150, cue: "Depressione scapolare, bacino in linea.", yt: "front lever progression form cues" },
+      { day: "Giorno 3", ex: "Back Lever", kind: "sec", sets: 3, target: 10, kg: 0, weighted: false, rpe: 7, rest: 150, cue: "Controllo gomiti, no inarcamento.", yt: "back lever progression tutorial" },
+      { day: "Giorno 3", ex: "Stacco da Terra", kind: "rep", sets: 4, target: 5, kg: 100, weighted: true, rpe: 7, rest: 180, cue: "Schiena neutra, togli lo slack.", yt: "deadlift form cues" },
+      { day: "Giorno 4", ex: "Box / Goblet Squat", kind: "rep", sets: 4, target: 8, kg: 32, weighted: true, rpe: 7, rest: 120, cue: "Ginocchio SX in linea, stop se ≥ 2.", yt: "box squat knee friendly form" },
+      { day: "Giorno 5", ex: "Full Body Skill Mix", kind: "sec", sets: 4, target: 20, kg: 0, weighted: false, rpe: 7.5, rest: 120, cue: "Priorità alla qualità tecnica.", yt: "calisthenics skill workout flow" }
+    ];
+    const CLIMB_BASE = [
+      { day: "Giorno 1", ex: "Repeater Anelli (Coda Push/MU)", grip: "Half Crimp", mm: 25, kind: "sec", sets: 3, target: 42, kg: 0, rpe: 6.5, rest: 120, cue: "6×(7s ON / 3s OFF) a spalla attiva; niente full crimp dopo trazioni zavorrate.", yt: "hangboard repeater 7 3 protocol" },
+      { day: "Giorno 2", ex: "Max Hang / Isometria Dita", grip: "Half Crimp", mm: 20, kind: "sec", sets: 3, target: 10, kg: 0, rpe: 7, rest: 180, cue: "Solo se fresco e prima del trail; stop se HRV basso.", yt: "max hangs finger strength climbing" },
+      { day: "Giorno 3", ex: "Antagonisti Polsi & Estensori", grip: "Estensori", mm: 30, kind: "rep", sets: 3, target: 15, kg: 2, rpe: 6, rest: 75, cue: "Protegge gomiti e pulegge dopo Front/Back Lever e Stacco.", yt: "climbing antagonist wrist extensor exercises" },
+      { day: "Giorno 4", ex: "Repeater Densità Tacca Media", grip: "Half Crimp", mm: 15, kind: "sec", sets: 4, target: 42, kg: 0, rpe: 7, rest: 120, cue: "Slot ideale: carico sistemico basso, focus su simmetria SX/DX.", yt: "portable hangboard training progression" },
+      { day: "Giorno 5", ex: "Open Hand / Pinch Condizionamento", grip: "Open Hand", mm: 25, kind: "sec", sets: 3, target: 20, kg: 0, rpe: 6.5, rest: 120, cue: "Presa aperta o pinza controllata; salta se il trail lungo è pesante.", yt: "open hand hangboard climbing" }
+    ];
+    const SKILLS_DATA = [
+      { name: "Human Flag", steps: ["L0: Side plank + hang", "L1: Vertical flag assistita", "L2: Vertical flag libera", "L3: Tuck flag", "L4: Straddle flag", "L5: Full flag"] },
+      { name: "Handstand", steps: ["L1: 30s muro", "L2: Kick-up 10s", "L3: 30s libero", "L4: HSPU muro", "L5: HSPU libero"] },
+      { name: "Muscle-Up", steps: ["L1: 12 C2B", "L2: Banded MU", "L3: 3 Strict MU", "L4: Ring MU", "L5: Weighted MU"] },
+      { name: "Front Lever", steps: ["L1: 15s Tuck", "L2: 12s Adv Tuck", "L3: 10s One-Leg", "L4: 8s Straddle", "L5: 5s Full"] },
+      { name: "Back Lever", steps: ["L1: 15s Tuck", "L2: 12s Adv Tuck", "L3: 10s One-Leg", "L4: 8s Straddle", "L5: 5s Full"] }
+    ];
+
+    let state = {
+      slotIndex: 0, calendarShiftDays: 0, lastCheckinDate: "", runFlowManual: "auto",
+      autoTimerPopup: true, timerCompact: false, climbSlot: "Giorno 4",
+      cards: [], skippedDays: [], caliOverrides: {}, climbOverrides: {}, runOverrides: {}, exNotes: {}, lastKgByEx: {}, skillChecks: {}, runDone: {}, phaseChecks: {},
+      flowDraft: { slot: "Giorno 1", exIdx: 0, setNum: 1, doneIds: [], rows: [] },
+      climbDraft: { exIdx: 0, rows: [] },
+      trailGoal: 20, mesoPhase: "Accumulo (Sett. 1-4)", mesoNotes: "", lastBackup: "",
+      garmin: { vo2: "52", lthr: "168", maxHr: "188", rhr: "52", hrv: "ok", pace: "4:35", bb: "75", knee: "0" },
+      bio: { weight: "76.8", lean: "63.4", fat: "17.5", tbw: "58.4", ecw: "0.42", pa: "7.2", date: "2026-12-15", notes: "Bodystat BIA: ACT 44,8 L (AIC 25,9 L · AEC 18,9 L) • FFMI 20,7 • BMR 1945 / EAR 3111 kcal" }
+    };
+    let dirHandle = null, undoSnapshot = null, toastTimer = null, persistTimer = null;
+    let calYear = new Date().getFullYear(), calMonth = new Date().getMonth();
+    let flowVal = 25, flowCtx = "Fresco", flowQual = "Pulita";
+    let isoPhase = "idle", isoTimer = null, isoSec = 0;
+    let restTimer = null, restRem = 120, restTotal = 120, warmupCollapsed = false;
+    let climbTimer = null, climbPhase = "idle", climbRep = 1, climbTotalReps = 6, climbOnSec = 7, climbOffSec = 3, climbRem = 7;
+    const RT_CIRC = 2 * Math.PI * 94;
+
+    function loadState() {
+      let raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        for (const k of LEGACY_KEYS) {
+          const old = localStorage.getItem(k);
+          if (old) { try { state = Object.assign(state, JSON.parse(old)); } catch (e) {} break; }
+        }
+      } else { try { state = Object.assign(state, JSON.parse(raw)); } catch (e) {} }
+      state.cards = state.cards || []; state.skippedDays = state.skippedDays || [];
+      state.caliOverrides = state.caliOverrides || {}; state.climbOverrides = state.climbOverrides || {}; state.runOverrides = state.runOverrides || {};
+      state.exNotes = state.exNotes || {}; state.lastKgByEx = state.lastKgByEx || {}; state.phaseChecks = state.phaseChecks || {};
+      state.flowDraft = Object.assign({ slot: "Giorno 1", exIdx: 0, setNum: 1, doneIds: [], rows: [] }, state.flowDraft);
+      state.climbDraft = Object.assign({ exIdx: 0, rows: [] }, state.climbDraft);
+      state.garmin = Object.assign({ vo2: "52", lthr: "168", maxHr: "188", rhr: "52", hrv: "ok", pace: "4:35", bb: "75", knee: "0" }, state.garmin);
+      state.bio = Object.assign({ weight: "76.8", lean: "63.4", fat: "17.5", tbw: "58.4", ecw: "0.42", pa: "7.2", date: "2026-12-15", notes: "" }, state.bio);
+    }
+    function persist(immediate = false) {
+      clearTimeout(persistTimer);
+      const save = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} };
+      if (immediate) save(); else persistTimer = setTimeout(save, 180);
+    }
+    function saveUndo(label) { undoSnapshot = JSON.stringify(state); showToast(label, true); }
+    function showToast(msg, canUndo) { toastText.textContent = msg; toastUndoBtn.style.display = canUndo ? "inline-flex" : "none"; toast.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove("show"), 5500); }
+    function performUndo() { if (!undoSnapshot) return; state = JSON.parse(undoSnapshot); undoSnapshot = null; persist(true); renderAll(); toast.classList.remove("show"); }
+
+    function calcReadiness(bb, hrv, rhr, knee, avgRpe) {
+      const hrvAdj = hrv === "high" ? 6 : hrv === "low" ? -10 : 0;
+      const rhrAdj = Number(rhr) >= 64 ? -8 : 0;
+      let score = Math.max(0, Math.min(100, Math.round(Number(bb) * 0.65 + (10 - avgRpe) * 4.5 - Number(knee) * 16 + hrvAdj + rhrAdj)));
+      let volMult = 1.0, targetMult = 1.0, restSec = 120, level = "ok", mode = "PRESTAZIONE", downgradeRun = false;
+      if (Number(bb) <= 25 || Number(knee) >= 2) { volMult = 0.65; targetMult = 0.85; restSec = 180; level = "alert"; mode = "SKIP / SCARICO"; downgradeRun = true; }
+      else if (score < 55 || avgRpe >= 8.6 || hrv === "low") { volMult = 0.82; targetMult = 0.92; restSec = 150; level = "warn"; mode = "MODULATO"; downgradeRun = Number(knee) >= 1; }
+      else if (score >= 82 && Number(knee) === 0) { volMult = 1.08; targetMult = 1.02; restSec = 105; level = "ok"; mode = "PUSH QUALITÀ"; }
+      return { score, volMult, targetMult, restSec, level, mode, downgradeRun, knee: Number(knee), avgRpe };
+    }
+    function adaptive() {
+      const recent = state.cards.slice(0, 5);
+      const avgRpe = recent.length ? recent.reduce((a, b) => a + Number(b.rpe || 7), 0) / recent.length : 7.0;
+      const r = calcReadiness(state.garmin.bb || 75, state.garmin.hrv || "ok", state.garmin.rhr || 52, state.garmin.knee || 0, avgRpe);
+      const kneeNote = r.knee >= 2 ? " • SX ≥ 2: scarico / solo piano." : r.knee === 1 ? " • Discesa tecnica SX controllata." : "";
+      r.msg = r.level === "alert"
+        ? `⚠️ Readiness ${r.score}/100 (BB ${state.garmin.bb}, SX ${r.knee}/3): scarico 0.65× e corsa convertita in Z2/recupero.${kneeNote}`
+        : r.level === "warn"
+          ? `⚡ Readiness ${r.score}/100 (HRV ${state.garmin.hrv}): volume 82%, recupero ${r.restSec}s${kneeNote}`
+          : `✓ Readiness ${r.score}/100: target ${Math.round(r.targetMult*100)}%, recupero ${r.restSec}s${kneeNote}`;
+      return r;
+    }
+
+    function openDailyGate() {
+      gateBb.value = state.garmin.bb || "75"; gateHrv.value = state.garmin.hrv || "ok";
+      gateRhr.value = state.garmin.rhr || "52"; gateKnee.value = state.garmin.knee || "0";
+      gateWeight.value = state.bio.weight || "";
+      previewGate(); dailyGateModal.classList.add("open");
+    }
+    function previewGate() {
+      const recent = state.cards.slice(0, 5);
+      const avgRpe = recent.length ? recent.reduce((a, b) => a + Number(b.rpe || 7), 0) / recent.length : 7.0;
+      const r = calcReadiness(gateBb.value, gateHrv.value, gateRhr.value, gateKnee.value, avgRpe);
+      gateScorePill.textContent = `Readiness ${r.score}/100`; gateScorePill.className = `pill ${r.level}`;
+      gatePreview.className = `advisor ${r.level}`;
+      gatePreview.textContent = `${r.mode}: volume ${Math.round(r.volMult*100)}%, recupero ${r.restSec}s${r.downgradeRun ? " • Ripetute corsa smorzate in Z2." : ""}`;
+    }
+    function applyDailyGate() {
+      state.garmin.bb = gateBb.value; state.garmin.hrv = gateHrv.value; state.garmin.rhr = gateRhr.value; state.garmin.knee = gateKnee.value;
+      if (gateWeight.value) state.bio.weight = gateWeight.value;
+      state.lastCheckinDate = new Date().toISOString().slice(0, 10);
+      persist(true); dailyGateModal.classList.remove("open"); openTab("dash"); renderAll();
+      showToast("Check-in applicato e piani adattati", false);
+    }
+    function skipDailyGate() { dailyGateModal.classList.remove("open"); showToast("In uso ultimi dati Garmin salvati", false); }
+
+    function currentSlot() { return SLOTS[state.slotIndex % SLOTS.length]; }
+    function setSlotKey(k) {
+      const i = SLOTS.indexOf(k);
+      if (i >= 0) {
+        state.slotIndex = i;
+        if (state.flowDraft.slot !== k) state.flowDraft = { slot: k, exIdx: 0, setNum: 1, doneIds: [], rows: [] };
+        persist(true); renderAll();
+      }
+    }
+    function openTab(id) {
+      document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === id));
+      document.querySelectorAll("section").forEach(s => s.classList.toggle("active", s.id === id));
+      if (id === "cali") renderFlow();
+      if (id === "climb") renderClimb();
+      if (id === "run") renderRunFlow();
+      if (id === "log") renderLogFeed();
+      if (id === "meso") { renderCaliTable(); renderClimbMesoTable(); }
+    }
+    function saveBio() {
+      state.garmin = Object.assign(state.garmin, {
+        bb: gBb.value, hrv: gHrv.value, rhr: gRhr.value, knee: gKnee.value,
+        vo2: gVo2.value, lthr: gLthr.value, maxHr: gMaxHr.value, pace: gPace.value
+      });
+      state.bio = {
+        weight: bioWeight.value, lean: bioLean.value, fat: bioFat.value,
+        tbw: bioTbw.value, ecw: bioEcw.value, pa: bioPa.value, date: bioDate.value, notes: bioNotes.value
+      };
+      persist(); renderAll();
+    }
+    function syncPhysFromRun() {
+      state.garmin.vo2 = runVo2.value; state.garmin.lthr = runLthr.value;
+      state.garmin.maxHr = runMaxHr.value; state.garmin.pace = runThrPace.value;
+      persist(); renderAll();
+    }
+    function promptSkipWorkout() {
+      saveUndo(`Saltato ${currentSlot()}`);
+      state.skippedDays.unshift({ date: new Date().toISOString().slice(0, 10), slot: currentSlot(), reason: "Skip / recupero" });
+      state.slotIndex = (state.slotIndex + 1) % SLOTS.length; state.calendarShiftDays += 1;
+      state.flowDraft = { slot: currentSlot(), exIdx: 0, setNum: 1, doneIds: [], rows: [] };
+      persist(true); renderAll();
+    }
+
+    function toggleTimerCompact() { state.timerCompact = !state.timerCompact; persist(true); updTimer(); }
+    function openTimerOverlay() { timerOverlay.classList.add("open"); updTimer(); }
+    function closeTimerOverlay() { timerOverlay.classList.remove("open"); }
+    function toggleRestPause() {
+      if (restRem <= 0) { startRestTimer(restTotal || adaptive().restSec, false); return; }
+      if (restTimer) { clearInterval(restTimer); restTimer = null; timerMode.textContent = "PAUSA"; }
+      else {
+        timerMode.textContent = "REC";
+        restTimer = setInterval(() => {
+          restRem--; updTimer();
+          if (restRem <= 0) { clearInterval(restTimer); restTimer = null; restRem = 0; timerMode.textContent = "GO"; updTimer(); beep(1040, 0.22); }
+        }, 1000);
+      }
+      updTimer();
+    }
+    function updTimer() {
+      const safeRem = Math.max(0, restRem);
+      const disp = `${String(Math.floor(safeRem / 60)).padStart(2, "0")}:${String(safeRem % 60).padStart(2, "0")}`;
+      timerDisplay.textContent = disp;
+      timerBar.classList.toggle("compact", Boolean(state.timerCompact));
+      timerCompactBtn.textContent = state.timerCompact ? "Espandi" : "Icona";
+      const pct = restTotal > 0 ? Math.max(0, Math.min(100, (safeRem / restTotal) * 100)) : 0;
+      timerProgress.style.width = `${pct}%`;
+      timerBar.classList.remove("running", "urgent", "go");
+      const isGo = safeRem === 0 && timerMode.textContent === "GO";
+      const isUrgent = safeRem > 0 && safeRem <= 15;
+      if (isGo) timerBar.classList.add("go"); else if (isUrgent) timerBar.classList.add("urgent"); else if (restTimer) timerBar.classList.add("running");
+      rtDigits.textContent = disp;
+      rtDigits.className = "rt-digits" + (isGo ? " done" : isUrgent ? " warn" : "");
+      rtFg.style.strokeDashoffset = String(RT_CIRC * (1 - pct / 100));
+      rtFg.className = "rt-fg" + (isGo ? " done" : isUrgent ? " warn" : "");
+      rtTotalNum.textContent = `${restTotal}s`;
+      rtGoalChip.textContent = `${restTimer ? "REST ACTIVE" : isGo ? "GO READY" : "REST PAUSED"} • GOAL: ${restTotal}s`;
+      rtPauseBtn.textContent = restTimer ? "⏸ PAUSA" : (isGo ? "↻ RIAVVIA" : "▶ RECUPERO");
+      const knee = Number(state.garmin.knee || 0);
+      rtSxChip.className = "rt-chip " + (knee >= 2 ? "alert" : knee === 1 ? "warn" : "ok");
+      rtSxChip.textContent = knee >= 2 ? `⚠ SX: CAUTELA (${knee}/3)` : `⚠ SX: KNEE SAFE (${knee}/3)`;
+      const dayList = getDayExercises(), cur = dayList[state.flowDraft.exIdx] || dayList[0];
+      if (cur) {
+        const setsT = Math.max(1, Math.round((cur.sets || 3) * adaptive().volMult));
+        const kg = state.lastKgByEx[cur.ex] ?? cur.kg ?? 0;
+        rtSub.textContent = `RECUPERO • SERIE ${state.flowDraft.setNum}/${setsT}`;
+        rtNext.innerHTML = `PROSSIMA SERIE: <strong>${cur.ex.toUpperCase()} (${kg > 0 ? kg + "kg • " : ""}Target: ${cur.target}${cur.kind === "sec" ? "s" : " rep"})</strong>`;
+      }
+    }
+    function startRestTimer(s, autoOpen = false) {
+      clearInterval(restTimer); restTotal = Math.max(1, Number(s) || 120); restRem = restTotal; timerMode.textContent = "REC"; updTimer();
+      if (autoOpen && state.autoTimerPopup) openTimerOverlay();
+      restTimer = setInterval(() => {
+        restRem--; updTimer();
+        if (restRem <= 0) { clearInterval(restTimer); restTimer = null; restRem = 0; timerMode.textContent = "GO"; updTimer(); beep(1040, 0.22); }
+      }, 1000);
+    }
+    function skipRestTimer() {
+      clearInterval(restTimer); restTimer = null; restRem = 0; timerMode.textContent = "GO"; updTimer(); beep(880, 0.08); closeTimerOverlay();
+      if (document.getElementById("cali")?.classList.contains("active")) flowStatus.textContent = "Recupero saltato → pronto per la prossima serie.";
+      showToast("Recupero saltato — GO!", false);
+    }
+    function adjustTimer(d) { restRem = Math.max(0, restRem + d); if (restRem > restTotal) restTotal = restRem; if (restRem > 0 && timerMode.textContent === "GO") timerMode.textContent = "REC"; updTimer(); }
+    function stopAllTimers() { clearInterval(restTimer); restTimer = null; clearInterval(isoTimer); isoPhase = "idle"; stopClimbTimer(); timerMode.textContent = "STOP"; updTimer(); }
+    let audioCtx = null;
+    function beep(f, d) { try { const C = window.AudioContext || window.webkitAudioContext; if (!audioCtx) audioCtx = new C(); const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = f; g.gain.value = 0.12; o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + d); } catch (e) {} }
+
+    function isWeightedExercise(ex) { return Boolean(ex?.weighted) || /panca|stacco|squat|zavorr|goblet|bilanciere|manubri/i.test(ex?.ex || ""); }
+    function getCaliList() { return CALI_BASE.map((b, idx) => Object.assign({ idx }, b, state.caliOverrides[idx] || {})); }
+    function getDayExercises() { return getCaliList().filter(x => x.day === currentSlot()); }
+    function getClimbList() { return CLIMB_BASE.map((b, idx) => Object.assign({ idx }, b, state.climbOverrides[idx] || {})); }
+    function getDayClimb() { return getClimbList().filter(x => x.day === (state.climbSlot || currentSlot())); }
+
+    function setCtx(btn) { document.querySelectorAll("[data-ctx]").forEach(b => b.classList.remove("active")); btn.classList.add("active"); flowCtx = btn.dataset.ctx; }
+    function setQual(btn) { document.querySelectorAll("[data-q]").forEach(b => b.classList.remove("active")); btn.classList.add("active"); flowQual = btn.dataset.q; }
+    function toggleWarmup() { warmupCollapsed = !warmupCollapsed; warmupList.style.display = warmupCollapsed ? "none" : "block"; }
+    function onKgChange(v) { const cur = getDayExercises()[state.flowDraft.exIdx]; if (cur) { state.lastKgByEx[cur.ex] = Math.max(0, Number(v) || 0); persist(); } }
+    function nudgeKg(d) { const v = Math.max(0, Math.round(((Number(flowKg.value) || 0) + d) * 10) / 10); flowKg.value = v; onKgChange(v); }
+    function clearCaliDraft() { state.flowDraft = { slot: currentSlot(), exIdx: 0, setNum: 1, doneIds: [], rows: [] }; persist(true); renderFlow(); showToast("Bozza svuotata", false); }
+
+    function openInfoModal(title, desc, ytQuery) {
+      noteModalTitle.textContent = title; noteModalCue.textContent = desc;
+      noteEditorWrap.style.display = "none"; noteSaveBtn.style.display = "none";
+      noteModalYt.href = `https://www.youtube.com/results?search_query=${encodeURIComponent(ytQuery || title)}`;
+      noteModal.classList.add("open");
+    }
+
+    function renderWarmupCooldown() {
+      const slot = currentSlot(), proto = DAY_PROTOCOLS[slot] || DAY_PROTOCOLS["Giorno 1"], knee = Number(state.garmin.knee || 0);
+      const warmItems = proto.warmup.slice(); if (knee >= 2) warmItems.push({ t: "⚠️ Protezione SX: riduci ampiezza e carico", desc: "Evita flessioni profonde o impatti sul ginocchio SX.", yt: "knee safe warmup exercises" });
+      const coolItems = proto.cooldown.slice(); if (knee >= 1) coolItems.push({ t: "Scarico/ghiaccio ginocchio SX", desc: "Applicazione mirata e scarico se SX ≥ 1.", yt: "knee recovery ice stretch" });
+      warmupLabel.textContent = `${slot} (~5 min)`; warmupList.style.display = warmupCollapsed ? "none" : "block";
+      warmupList.innerHTML = warmItems.map((item, i) => { const k = `w_${slot}_${i}`; return `<div class="phase-item"><label><input type="checkbox" ${state.phaseChecks[k]?"checked":""} onchange="state.phaseChecks['${k}']=this.checked;persist()"><span>${item.t}</span></label><div class="row" style="gap:4px"><button class="btn mini" onclick="openInfoModal('${item.t.replace(/'/g,"\\'")}','${item.desc.replace(/'/g,"\\'")}','${item.yt.replace(/'/g,"\\'")}')">ⓘ</button><a class="btn mini primary" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(item.yt)}">▶</a></div></div>`; }).join("");
+      cooldownLabel.textContent = `${slot} (~5 min)`; let doneN = 0;
+      cooldownList.innerHTML = coolItems.map((item, i) => { const k = `c_${slot}_${i}`; const ch = Boolean(state.phaseChecks[k]); if (ch) doneN++; return `<div class="phase-item"><label><input type="checkbox" ${ch?"checked":""} onchange="state.phaseChecks['${k}']=this.checked;persist();renderWarmupCooldown()"><span>${item.t}</span></label><div class="row" style="gap:4px"><button class="btn mini" onclick="openInfoModal('${item.t.replace(/'/g,"\\'")}','${item.desc.replace(/'/g,"\\'")}','${item.yt.replace(/'/g,"\\'")}')">ⓘ</button><a class="btn mini primary" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(item.yt)}">▶</a></div></div>`; }).join("");
+      cooldownDoneBadge.textContent = `${doneN}/${coolItems.length} completati`;
+      cooldownCard.classList.toggle("active-phase", (state.flowDraft.doneIds || []).length > 0);
+    }
+
+    function renderFlow() {
+      renderWarmupCooldown();
+      autoTimerPopupCb.checked = Boolean(state.autoTimerPopup);
+      const adv = adaptive(), dayList = getDayExercises();
+      if (state.flowDraft.slot !== currentSlot()) state.flowDraft = { slot: currentSlot(), exIdx: 0, setNum: 1, doneIds: [], rows: [] };
+      const doneSet = new Set(state.flowDraft.doneIds || []);
+      dayCountLabel.textContent = `${dayList.length} esercizi • ${(state.flowDraft.rows||[]).length} serie in bozza`;
+      if (!dayList.length) { flowSteps.innerHTML = ""; flowEmptyRest.style.display = "block"; flowMain.style.display = "none"; return; }
+      flowEmptyRest.style.display = "none"; flowMain.style.display = "block";
+      if (state.flowDraft.exIdx >= dayList.length) state.flowDraft.exIdx = 0;
+      const cur = dayList[state.flowDraft.exIdx], setsT = Math.max(1, Math.round((cur.sets || 3) * adv.volMult)), targetT = Math.max(1, Math.round(cur.target * adv.targetMult));
+      const weighted = isWeightedExercise(cur), savedKg = state.lastKgByEx[cur.ex] ?? cur.kg ?? 0;
+      flowSteps.innerHTML = dayList.map((x, i) => `<button class="flow-chip ${i === state.flowDraft.exIdx ? "active" : ""} ${doneSet.has(x.idx) ? "done" : ""}" onclick="state.flowDraft.exIdx=${i};state.flowDraft.setNum=1;persist();renderFlow();">${i + 1}. ${x.ex}</button>`).join("");
+      flowExTitle.textContent = cur.ex; flowTypeBadge.textContent = cur.kind === "sec" ? "TENUTA (S)" : "RIPETIZIONI"; flowSetBadge.textContent = `SERIE ${state.flowDraft.setNum}/${setsT}`;
+      flowLoadBadge.style.display = weighted ? "inline-block" : "none"; loadBox.classList.toggle("weighted", weighted);
+      loadLabel.textContent = weighted ? "Sovraccarico / Zavorra" : "Zavorra opzionale";
+      loadHint.textContent = weighted ? `Carico attivo • Ultimo: ${savedKg} kg` : `0 kg = corpo libero • Ultimo: ${savedKg} kg`;
+      flowKg.value = savedKg;
+      flowYtBtn.href = `https://www.youtube.com/results?search_query=${encodeURIComponent(cur.yt || cur.ex + " tutorial")}`;
+      flowMetrics.textContent = `Target: ${targetT}${cur.kind==="sec"?"s":"x"} • Carico: ${savedKg} kg • Rec: ${adv.restSec}s • RPE ${cur.rpe}`;
+      isoPanel.style.display = cur.kind === "sec" ? "block" : "none"; repPanel.style.display = cur.kind === "sec" ? "none" : "block";
+      if (isoPhase === "idle") { flowVal = targetT; isoClock.textContent = `${flowVal}s`; }
+      flowRestSec.value = adv.restSec; flowRpe.value = cur.rpe; flowKnee.value = String(adv.knee);
+      renderRepPick(flowVal);
+    }
+    function renderRepPick(sel) { const base = Math.max(2, sel - 2); repInput.value = sel; repPickRow.innerHTML = [base, base+1, base+2, base+3, base+4].map(v => `<button class="pick-circle ${v === sel ? "selected" : ""}" onclick="setFlowVal(${v})">${v}</button>`).join(""); }
+    function setFlowVal(v) { flowVal = Math.max(0, Math.round(v)); isoClock.textContent = `${flowVal}s`; renderRepPick(flowVal); }
+    function nudgeVal(d) { setFlowVal(flowVal + d); }
+    function startIsoSetup() { clearInterval(isoTimer); isoPhase = "setup"; isoSec = 10; isoState.textContent = "SETUP..."; isoClock.textContent = `-${isoSec}s`; beep(660, 0.1); isoTimer = setInterval(() => { isoSec--; if (isoSec > 0) { isoClock.textContent = `-${isoSec}s`; if (isoSec <= 3) beep(780, 0.08); } else { clearInterval(isoTimer); isoPhase = "hold"; isoSec = 0; isoState.textContent = "TENUTA IN CORSO"; beep(1040, 0.18); isoTimer = setInterval(() => { isoSec++; flowVal = isoSec; isoClock.textContent = `${isoSec}s`; }, 1000); } }, 1000); }
+    function stopIsoHold() { clearInterval(isoTimer); isoPhase = "stopped"; isoState.textContent = "Fermato — verifica e conferma"; isoClock.textContent = `${flowVal}s`; }
+    function confirmFlowSet() {
+      clearInterval(isoTimer); isoPhase = "idle"; const adv = adaptive(), dayList = getDayExercises(), cur = dayList[state.flowDraft.exIdx]; if (!cur) return;
+      const setsT = Math.max(1, Math.round((cur.sets || 3) * adv.volMult)), kg = Math.max(0, Number(flowKg.value) || 0);
+      state.lastKgByEx[cur.ex] = kg;
+      state.flowDraft.rows.push({ ex: cur.ex, sets: 1, val: flowVal, kind: cur.kind, kg, rpe: Number(flowRpe.value) || 7, qual: flowQual, ctx: flowCtx });
+      startRestTimer(Number(flowRestSec.value) || adv.restSec, true);
+      if (state.flowDraft.setNum >= setsT) {
+        if (!state.flowDraft.doneIds.includes(cur.idx)) state.flowDraft.doneIds.push(cur.idx);
+        if (state.flowDraft.exIdx < dayList.length - 1) {
+          const nextEx = dayList[state.flowDraft.exIdx + 1], nextKg = state.lastKgByEx[nextEx.ex] ?? nextEx.kg ?? 0;
+          state.flowDraft.exIdx++; state.flowDraft.setNum = 1; flowStatus.textContent = `Completato ${cur.ex} (${kg} kg) → ${nextEx.ex}.`; beep(740, 0.12);
+          showExChangeBanner(`🔄 <strong>Cambio esercizio:</strong> hai finito <em>${cur.ex}</em>. Prossimo: <strong>${nextEx.ex}</strong> (${nextKg} kg).`, "Vai al prossimo", "next");
+        } else {
+          flowStatus.textContent = "Giorno completato! Revisiona e approva la scheda prima di salvarla nel Log."; beep(880, 0.15);
+          showExChangeBanner(`🏁 <strong>Allenamento completato!</strong> Esegui il defaticante, poi revisiona e approva la scheda per salvarla nel Log.`, "Revisiona & Approva →", "finish");
+        }
+      } else { state.flowDraft.setNum++; dismissExChangeBanner(); flowStatus.textContent = `Serie registrata (${flowVal}${cur.kind==="sec"?"s":"x"} • ${kg} kg • ${flowQual}).`; }
+      persist(true); renderFlow();
+    }
+    let exChangeBannerMode = "none";
+    function showExChangeBanner(html, actionLabel, mode) { exChangeBannerMode = mode; exChangeBannerText.innerHTML = html; exChangeActionBtn.textContent = actionLabel; exChangeStayBtn.textContent = mode === "finish" ? "Continua" : "OK"; exChangeBanner.className = `ex-change-banner show ${mode === "finish" ? "done" : ""}`; }
+    function dismissExChangeBanner() { exChangeBanner.className = "ex-change-banner"; exChangeBannerMode = "none"; }
+    function runExChangeAction() { const m = exChangeBannerMode; dismissExChangeBanner(); if (m === "finish") finishCaliToCard(); }
+    function finishCaliToCard() { if (!(state.flowDraft.rows || []).length) { showToast("Conferma almeno una serie prima di salvare.", false); return; } openReviewCaliModal(); }
+    function openNoteModal() { const cur = getDayExercises()[state.flowDraft.exIdx] || getCaliList()[0]; noteModalTitle.textContent = cur.ex; noteModalCue.textContent = cur.cue; noteModalInput.value = state.exNotes[cur.ex] || ""; noteEditorWrap.style.display = "block"; noteSaveBtn.style.display = "inline-flex"; noteModalYt.href = `https://www.youtube.com/results?search_query=${encodeURIComponent(cur.yt || cur.ex + " tutorial")}`; noteModal.classList.add("open"); }
+    function saveExNote() { const cur = getDayExercises()[state.flowDraft.exIdx] || getCaliList()[0]; state.exNotes[cur.ex] = noteModalInput.value.trim(); persist(true); noteModal.classList.remove("open"); showToast("Nota tecnica salvata", false); }
+
+    /* ARRAMPICATA */
+    function renderClimb() {
+      const adv = adaptive(), slot = state.climbSlot || "Giorno 4";
+      climbDaySelect.value = slot;
+      const list = getDayClimb(), cur = list[state.climbDraft.exIdx] || list[0] || CLIMB_BASE[0];
+      const guardWarn = (slot === "Giorno 3" || adv.level === "alert" || state.garmin.hrv === "low");
+      climbGuardAdvisor.className = `advisor ${guardWarn ? "warn" : "ok"}`;
+      climbGuardAdvisor.textContent = slot === "Giorno 3"
+        ? "⚠️ Giorno 3 (Front/Back Lever & Stacco): usa solo antagonisti/estensori, evita carichi massimali sulle dita."
+        : adv.level === "alert" || state.garmin.hrv === "low"
+          ? "⚡ Readiness/HRV basso: riduci serie del 35% e mantieni tacche 25–30mm."
+          : `✓ Budget OK per ${slot}: 1–2 protocolli mirati con tacche 30–10mm, stop se fastidio tendini ≥ 2.`;
+      climbSubtitle.textContent = `Slot ${slot} • Readiness ${adv.score}/100 • ${(state.climbDraft.rows||[]).length} blocchi in bozza`;
+      climbDraftCount.textContent = `${(state.climbDraft.rows||[]).length} blocchi in bozza`;
+      climbStepsChips.innerHTML = list.map((x, i) => `<button class="flow-chip ${i === state.climbDraft.exIdx ? "active" : ""}" onclick="state.climbDraft.exIdx=${i};persist();renderClimb()">${i+1}. ${x.ex}</button>`).join("");
+      climbExTitle.textContent = cur.ex; climbEdgePill.textContent = `TACCA ${cur.mm}mm`; climbGripPill.textContent = cur.grip.toUpperCase();
+      climbExMeta.textContent = `Target ${cur.sets}×${cur.target}${cur.kind==="sec"?"s":"x"} • Rec ${cur.rest}s • ${cur.cue}`;
+      climbEdgeMm.value = String(cur.mm || 25); climbKg.value = String(cur.kg || 0); climbRpe.value = String(cur.rpe || 7);
+      climbInfoBtn.onclick = () => openInfoModal(cur.ex, cur.cue, cur.yt);
+      climbYtBtn.href = `https://www.youtube.com/results?search_query=${encodeURIComponent(cur.yt)}`;
+      if (climbPhase === "idle") climbClock.textContent = `${String(cur.target).slice(0,2).padStart(2,"0")}s`;
+    }
+    function stopClimbTimer() { clearInterval(climbTimer); climbTimer = null; climbPhase = "idle"; climbTimerState.textContent = "Fermato"; }
+    function startClimbRepeater(onSec, offSec, reps) {
+      stopClimbTimer();
+      climbOnSec = onSec; climbOffSec = offSec; climbTotalReps = reps; climbRep = 1; climbPhase = "on"; climbRem = onSec;
+      beep(920, 0.12);
+      const tick = () => {
+        climbTimerState.textContent = `${climbPhase === "on" ? "APPENDI (ON)" : "RECUPERO (OFF)"} • Rip ${climbRep}/${climbTotalReps}`;
+        climbClock.textContent = `${String(climbRem).padStart(2,"0")}s`;
+        if (climbRem <= 0) {
+          if (climbPhase === "on") {
+            if (climbRep >= climbTotalReps) { stopClimbTimer(); climbTimerState.textContent = "Repeater completato ✓"; beep(1180, 0.25); return; }
+            climbPhase = "off"; climbRem = climbOffSec; beep(520, 0.1);
+          } else { climbRep++; climbPhase = "on"; climbRem = climbOnSec; beep(920, 0.12); }
+        } else climbRem--;
+      };
+      tick();
+      climbTimer = setInterval(tick, 1000);
+    }
+    function logClimbBlock() {
+      const list = getDayClimb(), cur = list[state.climbDraft.exIdx] || CLIMB_BASE[0];
+      const mm = Number(climbEdgeMm.value) || 25, kg = Number(climbKg.value) || 0, rpe = Number(climbRpe.value) || 7, tendon = Number(climbTendon.value) || 0;
+      state.climbDraft.rows.push({ ex: `${cur.ex} (${mm}mm, ${cur.grip})`, sets: 1, val: cur.target, kind: cur.kind, kg, rpe, qual: tendon >= 2 ? "Sporca" : "Pulita", tendon });
+      persist(true); climbStatus.textContent = `Registrato ${cur.ex} • ${mm}mm • ${kg}kg • Tendini ${tendon}/3`;
+      renderClimb(); showToast("Blocco arrampicata aggiunto alla bozza", false);
+    }
+    function openClimbSaveModal() {
+      const rows = state.climbDraft.rows || [];
+      if (!rows.length) { showToast("Registra almeno un blocco prima di salvare.", false); return; }
+      saveUndo("Salvata sessione Arrampicata");
+      const avgRpe = Number((rows.reduce((a, r) => a + Number(r.rpe || 7), 0) / rows.length).toFixed(1));
+      const maxTendon = Math.max(0, ...rows.map(r => Number(r.tendon || 0)));
+      state.cards.unshift({
+        id: "cl_" + Date.now(), date: new Date().toISOString().slice(0, 10), type: "climb",
+        title: `Arrampicata (${state.climbSlot || currentSlot()})`, knee: Number(state.garmin.knee || 0),
+        rpe: avgRpe, notes: `Tendini max ${maxTendon}/3 • Anelli 30–10mm`, rows: rows.slice()
+      });
+      state.climbDraft = { exIdx: 0, rows: [] };
+      persist(true); renderAll(); openTab("log");
+    }
+
+    /* CORSA */
+    let runSubTab = "pre";
+    function setRunSubTab(tab) { runSubTab = tab === "post" ? "post" : "pre"; runSubPre.style.display = runSubTab === "pre" ? "block" : "none"; runSubPost.style.display = runSubTab === "post" ? "block" : "none"; runTabPreBtn.classList.toggle("active", runSubTab === "pre"); runTabPostBtn.classList.toggle("active", runSubTab === "post"); }
+    function getZones() { const lthr = Number(state.garmin.lthr) || 168; const r = (a, b) => `${Math.round(lthr * a)}–${Math.round(lthr * b)}`; return [{ z: "Z1", desc: "Recupero", range: `<${Math.round(lthr*0.80)}` }, { z: "Z2", desc: "Fondo aerobico", range: r(0.80, 0.89) }, { z: "Z3", desc: "Ritmo medio", range: r(0.90, 0.94) }, { z: "Z4", desc: "Soglia", range: r(0.95, 1.00) }, { z: "Z5", desc: "VO2 / Massimale", range: `>${Math.round(lthr*1.00)}` }]; }
+    function resolveRunMode() { const adv = adaptive(); if (adv.downgradeRun) return "continuous"; if (state.runFlowManual && state.runFlowManual !== "auto") return state.runFlowManual; const slot = currentSlot(); if (slot === "Giorno 2") return "intervals"; if (slot === "Giorno 3" || slot === "Giorno 5") return "varied"; return "continuous"; }
+    function getActiveRunWeek() { for (let i = 1; i <= 14; i++) { if (!state.runDone[i]) return i; } return 14; }
+    function parsePaceSec(p) { const m = String(p || "4:35").trim().match(/^(\d{1,2}):(\d{2})$/); return m ? Number(m[1]) * 60 + Number(m[2]) : 275; }
+    function getPlannedRunBrief() {
+      const adv = adaptive(), mode = resolveRunMode(), slot = currentSlot(), w = getActiveRunWeek(), p = computeWeek(w);
+      const parseKm = str => { const m = String(str || "").match(/(\d+(?:[.,]\d+)?)\s*km/i); return m ? parseFloat(m[1].replace(",", ".")) : null; };
+      const paceSec = parsePaceSec(state.garmin.pace);
+      if (mode === "intervals") { const km = adv.downgradeRun ? 6 : 8; return { label: `Ripetute Soglia (S${w})`, zone: "Z4", detail: p.g2, estKm: km, estTime: fmtSec(km * (paceSec + 25)), estGain: 200 }; }
+      if (mode === "varied") { const km = parseKm(p.g5) || 10; return { label: `Lungo / Variato (S${w})`, zone: "Z2–Z3", detail: p.g5, estKm: km, estTime: fmtSec(km * (paceSec + 55)), estGain: 300 }; }
+      const targetStr = slot === "Giorno 4" ? p.g4 : p.g5, km = parseKm(targetStr) || 7;
+      return { label: `Corsa Continua Z2 (S${w})`, zone: "Z2", detail: targetStr, estKm: km, estTime: fmtSec(km * (paceSec + 50)), estGain: slot === "Giorno 5" ? 250 : 80 };
+    }
+    function buildGarminSteps() {
+      const adv = adaptive(), zones = getZones(), zMap = Object.fromEntries(zones.map(x => [x.z, x.range])), mode = resolveRunMode(), brief = getPlannedRunBrief(), reps = adv.downgradeRun ? 3 : 5;
+      if (mode === "intervals") return [{ type: "Riscaldamento", dur: "12:00", target: `Z2 (${zMap.Z2})`, rec: "Lap / tasto" }, { type: "Ripetizione", dur: `${brief.detail || `${reps}× 1000m`}`, target: `Z4 (${zMap.Z4})`, rec: `Rec 2:00 in Z1–Z2 (${zMap.Z1})` }, { type: "Defaticamento", dur: "10:00", target: `Z1 (${zMap.Z1})`, rec: "Fine" }];
+      if (mode === "varied") return [{ type: "Riscaldamento", dur: "10:00", target: `Z2 (${zMap.Z2})`, rec: "Lap" }, { type: "Blocco Variato", dur: `${brief.detail} (~${brief.estKm} km)`, target: `Z2→Z3 (${zMap.Z2} / ${zMap.Z3})`, rec: "Transizione fluida" }, { type: "Allungo Finale", dur: "1 km", target: `Z4 (${zMap.Z4})`, rec: "Solo se SX ≤ 1" }, { type: "Defaticamento", dur: "08:00", target: `Z1 (${zMap.Z1})`, rec: "Fine" }];
+      return [{ type: "Riscaldamento", dur: "10:00", target: `Z1–Z2 (${zMap.Z1})`, rec: "Lap" }, { type: "Corsa Continua", dur: `${brief.detail} (${brief.estKm} km)`, target: `Z2 (${zMap.Z2})`, rec: "Avviso fuori zona attivo" }, { type: "Defaticamento", dur: "08:00", target: `Z1 (${zMap.Z1})`, rec: "Fine" }];
+    }
+    function renderRunFlow() {
+      const adv = adaptive(), zones = getZones(), brief = getPlannedRunBrief();
+      runVo2.value = state.garmin.vo2 || ""; runLthr.value = state.garmin.lthr || ""; runMaxHr.value = state.garmin.maxHr || ""; runThrPace.value = state.garmin.pace || ""; runFlowType.value = state.runFlowManual || "auto";
+      runCardTitle.textContent = `${brief.label}${adv.downgradeRun ? " — Adattata Z2" : ""}`;
+      runTodaySubtitle.textContent = `${currentSlot()} • Obiettivo Trail ${state.trailGoal} km • Readiness ${adv.score}/100`;
+      runTodayKpis.innerHTML = `<div class="log-mini"><small>Zona Target</small><strong>${brief.zone}</strong></div><div class="log-mini"><small>Stima Distanza</small><strong>~${brief.estKm} km</strong></div><div class="log-mini"><small>Stima D+</small><strong>~${brief.estGain} m</strong></div><div class="log-mini"><small>Vincolo SX</small><strong>${adv.knee >= 2 ? "Scarico / Stop" : adv.knee === 1 ? "Discesa cauta" : "Libero (0/3)"}</strong></div>`;
+      lthrHint.textContent = `VO2 ${state.garmin.vo2||"—"} • LTHR ${state.garmin.lthr||168} bpm • Passo soglia ${state.garmin.pace||"—"}`;
+      zoneStrip.innerHTML = zones.map(z => `<div class="zone-box"><strong>${z.z}</strong><span>${z.range}</span><small>${z.desc}</small></div>`).join("");
+      const mode = resolveRunMode(), labelMap = { continuous: "Corsa Continua", intervals: "Ripetute", varied: "Ritmo Variato" };
+      garminFlowHeading.textContent = `${labelMap[mode]}${adv.downgradeRun ? " (Adattato Z2)" : ""}`;
+      garminStepsList.innerHTML = buildGarminSteps().map((s, i) => `<div class="garmin-step-row"><div><span class="pill">${i+1}. ${s.type}</span> <strong style="margin-left:6px;">${s.dur}</strong></div><div style="color:var(--cyan);font-weight:700;">${s.target}</div><div style="color:var(--muted);font-size:0.78rem;">${s.rec}</div></div>`).join("");
+      setRunSubTab(runSubTab);
+    }
+    function prepareRunPostFromPlan() { const brief = getPlannedRunBrief(); runDate.value = new Date().toISOString().slice(0, 10); runTitle.value = brief.label; if (!runKm.value) runKm.value = String(brief.estKm); if (!runTime.value) runTime.value = brief.estTime; if (!runGain.value) runGain.value = String(brief.estGain); if (!runHr.value && state.garmin.lthr) runHr.value = String(Math.round(Number(state.garmin.lthr) * 0.85)); runKnee.value = String(state.garmin.knee || 0); onRunFieldEdit(); setRunSubTab("post"); }
+    async function copyGarminWorkout() { const steps = buildGarminSteps(); const txt = `GARMIN WORKOUT (${garminFlowHeading.textContent})\n` + steps.map((s, i) => `${i+1}. ${s.type} | ${s.dur} | Target: ${s.target} | Rec: ${s.rec}`).join("\n"); try { await navigator.clipboard.writeText(txt); showToast("Struttura Garmin copiata negli appunti", false); } catch (e) { showToast("Clipboard non disponibile", false); } }
+    function parseTimeToSec(t) { const p = (t || "").split(":").map(Number); if (p.some(Number.isNaN)) return 0; return p.length === 3 ? p[0]*3600+p[1]*60+p[2] : p.length === 2 ? p[0]*60+p[1] : 0; }
+    function fmtSec(s) { s = Math.max(0, Math.round(s)); const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), r = s%60; return h ? `${h}:${String(m).padStart(2,"0")}:${String(r).padStart(2,"0")}` : `${String(m).padStart(2,"0")}:${String(r).padStart(2,"0")}`; }
+    function onRunFieldEdit() { const km = Number(runKm.value), sec = parseTimeToSec(runTime.value); if (km > 0 && sec > 0) { const ps = sec / km; runPaceCalc.textContent = `${Math.floor(ps/60)}:${String(Math.round(ps%60)).padStart(2,"0")}/km`; const thr = parseTimeToSec(state.garmin.pace || "4:35"); runZoneBadge.textContent = thr && ps <= thr * 1.04 ? "SOGLIA / TEMPO" : "Z2 / AEROBICO"; } else runPaceCalc.textContent = "—"; runSaveBtn.classList.add("dirty"); runSaveState.textContent = "Modifiche non salvate"; }
+    function resetRunDraft() { runDate.value = new Date().toISOString().slice(0, 10); runTitle.value = "Trail / Corsa"; runKm.value = ""; runTime.value = ""; runGain.value = ""; runHr.value = ""; runRpe.value = "7"; runNotes.value = ""; runPaceCalc.textContent = "—"; runEleWrap.style.display = "none"; runSaveBtn.classList.remove("dirty"); runSaveState.textContent = "Pronto"; }
+    function saveRunCard() { saveUndo("Salvata corsa nel Log"); state.cards.unshift({ id: "r_" + Date.now(), date: runDate.value || new Date().toISOString().slice(0, 10), type: "run", title: runTitle.value || "Corsa / Trail", knee: Number(runKnee.value || 0), rpe: Number(runRpe.value || 7), notes: runNotes.value.trim(), run: { km: Number(runKm.value) || 0, time: runTime.value.trim(), pace: runPaceCalc.textContent, gain: Number(runGain.value) || 0, hr: runHr.value || "—", terrain: runTerrain.value } }); state.garmin.knee = runKnee.value; persist(true); runSaveBtn.classList.remove("dirty"); runSaveState.textContent = "Salvato nel Log ✓"; renderAll(); }
+    function drawEleSvg(pts) { if (pts.length < 2) { runEleWrap.style.display = "none"; return; } const min = Math.min(...pts), max = Math.max(...pts), span = Math.max(1, max - min); const d = pts.map((v, i) => `${((i / (pts.length - 1)) * 400).toFixed(1)},${(64 - ((v - min) / span) * 56).toFixed(1)}`).join(" "); runEleSvg.innerHTML = `<polyline fill="none" stroke="#00e5ff" stroke-width="2" points="${d}" />`; runEleWrap.style.display = "block"; }
+    async function handleGarminFile(f) { if (!f) return; if (/\.fit$/i.test(f.name)) { runSaveState.textContent = "File .FIT rilevato: esporta GPX/TCX da Garmin Connect o compila i campi."; return; } const txt = await f.text(); if (/\.(gpx|tcx)$/i.test(f.name)) { const doc = new DOMParser().parseFromString(txt, "application/xml"); let distM = 0, sec = 0, gain = 0, hrSum = 0, hrN = 0; const eles = []; doc.querySelectorAll("Lap").forEach(l => { distM += Number(l.querySelector("DistanceMeters")?.textContent || 0); sec += Number(l.querySelector("TotalTimeSeconds")?.textContent || 0); const hr = Number(l.querySelector("AverageHeartRateBpm > Value")?.textContent || 0); if (hr) { hrSum += hr; hrN++; } }); let prev = null; const rad = x => x * Math.PI / 180; doc.querySelectorAll("trkpt").forEach(pt => { const lat = Number(pt.getAttribute("lat")), lon = Number(pt.getAttribute("lon")), ele = Number(pt.querySelector("ele")?.textContent ?? NaN); if (!Number.isNaN(ele)) eles.push(ele); if (prev && !Number.isNaN(lat) && !Number.isNaN(lon)) { const a = Math.sin(rad(lat-prev.lat)/2)**2 + Math.cos(rad(prev.lat))*Math.cos(rad(lat))*Math.sin(rad(lon-prev.lon)/2)**2; distM += 2 * 6371000 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); if (!Number.isNaN(ele) && !Number.isNaN(prev.ele) && ele > prev.ele) gain += ele - prev.ele; } prev = { lat, lon, ele }; }); runTitle.value = f.name.replace(/\.(gpx|tcx)$/i, ""); runKm.value = distM ? (distM/1000).toFixed(2) : ""; runTime.value = sec ? fmtSec(sec) : ""; runGain.value = gain ? Math.round(gain) : ""; runHr.value = hrN ? Math.round(hrSum/hrN) : ""; drawEleSvg(eles.slice(0, 120)); onRunFieldEdit(); } else { try { const j = JSON.parse(txt); runTitle.value = j.activityName || j.title || "Garmin Run"; runKm.value = j.distanceKm ?? ""; runTime.value = j.duration || ""; runGain.value = j.elevationGainM ?? ""; runHr.value = j.avgHr ?? ""; onRunFieldEdit(); } catch (e) {} } }
+
+    /* LOG & MESOCICLO */
+    function toggleMovedFilter() { logFilter.value = logFilter.value === "moved" ? "all" : "moved"; renderLogFeed(); }
+    function clearLogSearch() { logSearch.value = ""; renderLogFeed(); logSearch.focus(); }
+    function cardMatchesQuery(c, terms) { if (!terms.length) return true; const exNames = (c.rows || []).map(r => r.ex || "").join(" "); const blob = [c.date || "", c.title || "", c.type || "", c.notes || "", c.moved ? "spostata moved" : "", `sx ${c.knee || 0}`, c.run?.terrain || "", exNames].join(" ").toLowerCase(); return terms.every(t => blob.includes(t)); }
+    function renderLogSummary(cards, totalCount) { let km = 0, gain = 0, tonnage = 0; cards.forEach(c => { if (c.type === "run" && c.run) { km += Number(c.run.km || 0); gain += Number(c.run.gain || 0); } (c.rows || []).forEach(r => { tonnage += Number(r.kg || 0) * (r.kind === "rep" ? Number(r.val || 0) : 1); }); }); logSummary.innerHTML = `<div class="log-mini"><small>Sessioni (filtrate)</small><strong>${cards.length} / ${totalCount}</strong></div><div class="log-mini"><small>Km Trail/Corsa</small><strong>${km.toFixed(1)}</strong></div><div class="log-mini"><small>Dislivello D+</small><strong>${Math.round(gain)} m</strong></div><div class="log-mini"><small>Carico Stimato</small><strong>${Math.round(tonnage)} kg·rep</strong></div>`; }
+    function renderLogFeed() {
+      const f = logFilter.value, terms = (logSearch.value || "").toLowerCase().trim().split(/\s+/).filter(Boolean), days = Number(logPeriod.value || 0);
+      const cutoff = days ? new Date(Date.now() - days * 86400000).toISOString().slice(0, 10) : "";
+      const movedTotal = state.cards.filter(c => Boolean(c.moved)).length;
+      logMovedBtn.textContent = `Spostate (${movedTotal})`; logMovedBtn.classList.toggle("active", f === "moved");
+      const list = state.cards.slice().sort((a, b) => (b.date || "").localeCompare(a.date || "")).filter(c => (f === "all" ? true : f === "moved" ? Boolean(c.moved) : c.type === f) && (!cutoff || (c.date || "") >= cutoff) && cardMatchesQuery(c, terms));
+      renderLogSummary(list, state.cards.length);
+      logFeed.innerHTML = list.map(c => {
+        const rows = c.rows || [], tonnage = rows.reduce((a, r) => a + (Number(r.kg || 0) * (r.kind === "rep" ? Number(r.val || 0) : 1)), 0);
+        const body = c.type === "run" && c.run
+          ? `<div class="table-wrap"><table><thead><tr><th>Km</th><th>Tempo</th><th>Passo</th><th>D+</th><th>FC</th><th>Terreno</th></tr></thead><tbody><tr><td>${c.run.km}</td><td>${c.run.time||"—"}</td><td>${c.run.pace||"—"}</td><td>${c.run.gain||0}m</td><td>${c.run.hr||"—"}</td><td>${c.run.terrain||"—"}</td></tr></tbody></table></div>`
+          : `<div class="table-wrap"><table><thead><tr><th>Esercizio</th><th>Serie</th><th>Rip / Sec</th><th>Kg</th><th>RPE</th><th>Qualità</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.ex}</td><td>${r.sets||1}</td><td>${r.val}${r.kind==="sec"?"s":"x"}</td><td>${r.kg||0}</td><td>${r.rpe||7}</td><td>${r.qual||"—"}</td></tr>`).join("")}</tbody></table></div>${tonnage>0?`<div style="font-size:0.78rem;color:var(--cyan);margin-top:6px;">Volume carico stimato: ${Math.round(tonnage)} kg·rep</div>`:""}`;
+        const movedBadge = c.moved ? `<span class="pill warn">Spostata</span>` : "";
+        return `<div class="session-card"><div class="session-card-head"><div><span class="pill ${c.type==="run"?"ok":""}">${c.type.toUpperCase()}</span> ${movedBadge} <strong style="margin-left:6px;">${c.date} — ${c.title}</strong></div><div class="row"><span class="pill ${c.knee>=2?"alert":"ok"}">SX ${c.knee||0}/3</span><button class="btn" onclick="shiftCardDate('${c.id}',-1)">-1g</button><button class="btn" onclick="shiftCardDate('${c.id}',1)">+1g</button><input type="date" class="date-mini" value="${c.date||""}" onchange="setCardDate('${c.id}',this.value)"><button class="btn" onclick="openEditCardModal('${c.id}')">Modifica</button><button class="btn" onclick="duplicateCard('${c.id}')">Duplica</button><button class="btn danger" onclick="deleteCard('${c.id}')">Elimina</button></div></div>${body}${c.notes?`<div style="font-size:0.8rem;color:var(--muted);margin-top:6px;">Note: ${c.notes}</div>`:""}</div>`;
+      }).join("") || `<div class="card" style="color:var(--muted);">Nessuna sessione registrata.</div>`;
+    }
+    function syncSkipOnMove(dateStr) { state.skippedDays = (state.skippedDays || []).filter(s => s.date !== dateStr); }
+    function setCardDate(id, newDate) { const card = state.cards.find(c => c.id === id); if (!card || !newDate || card.date === newDate) return; saveUndo(`Data aggiornata a ${newDate}`); card.date = newDate; card.moved = true; syncSkipOnMove(newDate); persist(true); renderAll(); }
+    function shiftCardDate(id, deltaDays) { const card = state.cards.find(c => c.id === id); if (!card || !card.date) return; const d = new Date(card.date + "T00:00:00"); d.setDate(d.getDate() + deltaDays); setCardDate(id, d.toISOString().slice(0, 10)); }
+    function duplicateCard(id) { const orig = state.cards.find(c => c.id === id); if (!orig) return; saveUndo("Card duplicata"); const copy = JSON.parse(JSON.stringify(orig)); copy.id = "c_" + Date.now(); copy.date = new Date().toISOString().slice(0, 10); state.cards.unshift(copy); persist(true); renderAll(); }
+    function deleteCard(id) { saveUndo("Card eliminata"); state.cards = state.cards.filter(c => c.id !== id); persist(true); renderAll(); }
+
+    let editingCardId = null, editingRows = [], editingMode = "edit";
+    function updateReviewKpis() { if (editingMode !== "review") { ecReviewKpis.style.display = "none"; return; } const totalSets = editingRows.reduce((a, r) => a + Number(r.sets || 1), 0); const avgRpe = editingRows.length ? (editingRows.reduce((a, r) => a + Number(r.rpe || 7), 0) / editingRows.length).toFixed(1) : "—"; const tonnage = Math.round(editingRows.reduce((a, r) => a + Number(r.kg || 0) * (r.kind === "rep" ? Number(r.val || 0) : 1), 0)); ecReviewKpis.style.display = "grid"; ecReviewKpis.innerHTML = `<div class="log-mini"><small>Totale Serie</small><strong>${totalSets}</strong></div><div class="log-mini"><small>RPE Medio</small><strong>${avgRpe}</strong></div><div class="log-mini"><small>Carico Stimato</small><strong>${tonnage} kg·rep</strong></div>`; }
+    function openReviewCaliModal() { editingMode = "review"; editingCardId = null; ecModalTitle.textContent = "Revisione & Approvazione Fine Allenamento"; ecCancelBtn.textContent = "Torna al Flow"; ecSaveBtn.textContent = "✓ Approva & Memorizza nel Log"; const rows = (state.flowDraft.rows || []).slice(); ecDate.value = new Date().toISOString().slice(0, 10); ecTitle.value = `${currentSlot()} — ${SLOT_META[currentSlot()]}`; ecKnee.value = String(flowKnee.value || state.garmin.knee || 0); ecRpe.value = rows.length ? (rows.reduce((a, b) => a + Number(b.rpe || 7), 0) / rows.length).toFixed(1) : "7"; ecNotes.value = ""; ecRunFields.style.display = "none"; ecRowsWrap.style.display = "block"; editingRows = JSON.parse(JSON.stringify(rows)); renderEditCardRows(); updateReviewKpis(); editCardModal.classList.add("open"); }
+    function openEditCardModal(id) { const c = state.cards.find(x => x.id === id); if (!c) return; editingMode = "edit"; editingCardId = id; ecModalTitle.textContent = "Modifica Sessione nel Log"; ecCancelBtn.textContent = "Annulla"; ecSaveBtn.textContent = "Salva Modifiche"; ecReviewKpis.style.display = "none"; ecDate.value = c.date || ""; ecTitle.value = c.title || ""; ecKnee.value = String(c.knee || 0); ecRpe.value = c.rpe || 7; ecNotes.value = c.notes || ""; if (c.type === "run" && c.run) { ecRunFields.style.display = "block"; ecRowsWrap.style.display = "none"; ecKm.value = c.run.km ?? ""; ecTime.value = c.run.time || ""; ecPace.value = c.run.pace || ""; ecGain.value = c.run.gain ?? ""; ecHr.value = c.run.hr || ""; ecTerrain.value = c.run.terrain || "Sentiero"; editingRows = []; } else { ecRunFields.style.display = "none"; ecRowsWrap.style.display = "block"; editingRows = JSON.parse(JSON.stringify(c.rows || [])); renderEditCardRows(); } editCardModal.classList.add("open"); }
+    function closeEditCardModal() { editCardModal.classList.remove("open"); editingCardId = null; }
+    function renderEditCardRows() { ecRowsBody.innerHTML = editingRows.map((r, i) => `<tr><td><input value="${(r.ex || "").replace(/"/g, "&quot;")}" onchange="editingRows[${i}].ex=this.value" /></td><td><input type="number" min="1" value="${r.sets || 1}" style="max-width:58px;" onchange="editingRows[${i}].sets=Number(this.value)||1;updateReviewKpis()" /></td><td><select onchange="editingRows[${i}].kind=this.value"><option value="rep" ${r.kind==="rep"?"selected":""}>rep</option><option value="sec" ${r.kind==="sec"?"selected":""}>sec</option></select></td><td><input type="number" min="0" value="${r.val ?? 0}" style="max-width:68px;" onchange="editingRows[${i}].val=Number(this.value)||0;updateReviewKpis()" /></td><td><input type="number" step="0.5" min="0" value="${r.kg ?? 0}" style="max-width:68px;" onchange="editingRows[${i}].kg=Number(this.value)||0;updateReviewKpis()" /></td><td><input type="number" step="0.5" min="1" max="10" value="${r.rpe ?? 7}" style="max-width:60px;" onchange="editingRows[${i}].rpe=Number(this.value)||7;updateReviewKpis()" /></td><td><select onchange="editingRows[${i}].qual=this.value"><option value="Pulita" ${r.qual==="Pulita"?"selected":""}>Pulita</option><option value="Sporca" ${r.qual==="Sporca"?"selected":""}>Sporca</option><option value="Cedimento" ${r.qual==="Cedimento"?"selected":""}>Cedimento</option></select></td><td><button class="btn danger" style="min-height:32px;padding:2px 8px;" onclick="removeEditCardRow(${i})">✕</button></td></tr>`).join("") || `<tr><td colspan="8" style="color:var(--muted);text-align:center;">Nessuna serie.</td></tr>`; }
+    function addEditCardRow() { editingRows.push({ ex: "Nuovo esercizio", sets: 1, kind: "rep", val: 8, kg: 0, rpe: 7, qual: "Pulita" }); renderEditCardRows(); updateReviewKpis(); }
+    function removeEditCardRow(i) { editingRows.splice(i, 1); renderEditCardRows(); updateReviewKpis(); }
+    function saveEditCardModal() {
+      if (editingMode === "review") {
+        if (!editingRows.length) { showToast("Aggiungi almeno una serie prima di approvare.", false); return; }
+        saveUndo("Allenamento approvato e salvato nel Log");
+        const rows = editingRows.slice(), avgRpe = Number((rows.reduce((a, r) => a + Number(r.rpe || 7), 0) / rows.length).toFixed(1));
+        state.cards.unshift({ id: "c_" + Date.now(), date: ecDate.value || new Date().toISOString().slice(0, 10), type: "cali", title: ecTitle.value.trim() || `${currentSlot()} — ${SLOT_META[currentSlot()]}`, knee: Number(ecKnee.value) || 0, rpe: avgRpe, notes: ecNotes.value.trim(), rows });
+        state.slotIndex = (state.slotIndex + 1) % SLOTS.length; state.flowDraft = { slot: currentSlot(), exIdx: 0, setNum: 1, doneIds: [], rows: [] };
+        persist(true); closeEditCardModal(); dismissExChangeBanner(); renderAll(); openTab("log"); showToast("Allenamento approvato e salvato nel Log!", false); return;
+      }
+      const c = state.cards.find(x => x.id === editingCardId); if (!c) return;
+      saveUndo("Card modificata");
+      const newDate = ecDate.value || c.date; if (newDate !== c.date) { c.date = newDate; c.moved = true; syncSkipOnMove(newDate); }
+      c.title = ecTitle.value.trim() || c.title; c.knee = Number(ecKnee.value) || 0; c.notes = ecNotes.value.trim();
+      if (c.type === "run" && c.run) { c.rpe = Number(ecRpe.value) || 7; c.run = { km: Number(ecKm.value) || 0, time: ecTime.value.trim(), pace: ecPace.value.trim() || "—", gain: Number(ecGain.value) || 0, hr: ecHr.value.trim() || "—", terrain: ecTerrain.value.trim() || "Sentiero" }; }
+      else { c.rows = editingRows.slice(); c.rpe = c.rows.length ? Number((c.rows.reduce((a, r) => a + Number(r.rpe || 7), 0) / c.rows.length).toFixed(1)) : (Number(ecRpe.value) || 7); }
+      persist(true); closeEditCardModal(); renderAll();
+    }
+    function openNewSessionModal() { nsDate.value = new Date().toISOString().slice(0, 10); nsTitle.value = ""; nsNotes.value = ""; renderNewSesHint(); newSesModal.classList.add("open"); }
+    function renderNewSesHint() {
+      const t = nsType.value;
+      nsFields.innerHTML = t === "run"
+        ? `<div class="field"><label>Km</label><input id="nsKm" type="number" step="0.1" value="10"></div><div class="field"><label>Tempo</label><input id="nsTime" value="01:00:00"></div><div class="field"><label>D+ (m)</label><input id="nsGain" type="number" value="250"></div><div class="field"><label>FC Media</label><input id="nsHr" type="number"></div>`
+        : `<div class="field"><label>Esercizio / Protocollo</label><input id="nsEx" value="${t==="climb"?"Repeater Anelli 20mm":t==="skill"?"Human Flag L1":"Trazioni Zavorrate"}"></div><div class="field"><label>Serie</label><input id="nsSets" type="number" value="4"></div><div class="field"><label>${t==="skill"||t==="climb"?"Secondi":"Ripetizioni"}</label><input id="nsVal" type="number" value="${t==="climb"?42:t==="skill"?12:6}"></div><div class="field"><label>Carico (kg)</label><input id="nsKg" type="number" step="0.5" value="${t==="climb"||t==="skill"?0:10}"></div><div class="field"><label>RPE</label><input id="nsRpe" type="number" step="0.5" value="7"></div>`;
+    }
+    function createSessionFromModal() {
+      const t = nsType.value, dt = nsDate.value || new Date().toISOString().slice(0, 10); saveUndo("Aggiunta sessione");
+      if (t === "run") state.cards.unshift({ id: "c_"+Date.now(), date: dt, type: "run", title: nsTitle.value||"Corsa / Trail", knee: Number(nsKnee.value), rpe: 7, notes: nsNotes.value, run: { km: Number(nsKm.value)||0, time: nsTime.value, pace: "—", gain: Number(nsGain.value)||0, hr: nsHr.value||"—", terrain: "Sentiero" } });
+      else { const kg = Number(nsKg?.value)||0; state.cards.unshift({ id: "c_"+Date.now(), date: dt, type: t, title: nsTitle.value||(t==="climb"?"Arrampicata":t==="skill"?"Skill Session":"Calisthenics"), knee: Number(nsKnee.value), rpe: Number(nsRpe.value)||7, notes: nsNotes.value, rows: [{ ex: nsEx.value, sets: Number(nsSets.value)||1, val: Number(nsVal.value)||0, kind: (t==="skill"||t==="climb")?"sec":"rep", kg, rpe: Number(nsRpe.value)||7, qual: "Pulita" }] }); }
+      persist(true); newSesModal.classList.remove("open"); renderAll();
+    }
+
+    function inferSlot(dt) { const sk = state.skippedDays.find(s => s.date === dt); if (sk) return "SKIP"; if (state.cards.some(c => c.date === dt)) return "✓"; const base = new Date().toISOString().slice(0, 10); const diff = Math.round((new Date(dt + "T00:00:00") - new Date(base + "T00:00:00")) / 86400000); return SLOTS[((state.slotIndex + diff) % SLOTS.length + SLOTS.length * 10) % SLOTS.length].replace("Giorno ", "G"); }
+    function shiftCal(d) { calMonth += d; if (calMonth < 0) { calMonth = 11; calYear--; } if (calMonth > 11) { calMonth = 0; calYear++; } renderCal(); }
+    function renderCal() { calDow.innerHTML = ["L","M","M","G","V","S","D"].map(x => `<div class="cal-dow">${x}</div>`).join(""); calLabel.textContent = new Date(calYear, calMonth, 1).toLocaleDateString("it-IT", { month: "long", year: "numeric" }); const first = (new Date(calYear, calMonth, 1).getDay() + 6) % 7, days = new Date(calYear, calMonth + 1, 0).getDate(); let h = Array(first).fill("<div></div>").join(""); for (let d = 1; d <= days; d++) { const k = `${calYear}-${String(calMonth+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`; const has = state.cards.some(c => c.date === k), isSk = state.skippedDays.some(s => s.date === k); h += `<button class="cal-day ${has?"has-session":isSk?"skipped":""}" onclick="logSearch.value='${k}';openTab('log');"><strong>${d}</strong><span class="cal-tag">${inferSlot(k)}</span></button>`; } calGrid.innerHTML = h; }
+
+    function setCaliOverride(idx, f, v) { state.caliOverrides[idx] = Object.assign({}, state.caliOverrides[idx], { [f]: v }); persist(); renderFlow(); }
+    function setClimbOverride(idx, f, v) { state.climbOverrides[idx] = Object.assign({}, state.climbOverrides[idx], { [f]: v }); persist(); renderClimb(); }
+    function resetCaliOverrides() { state.caliOverrides = {}; state.climbOverrides = {}; persist(true); renderCaliTable(); renderClimbMesoTable(); renderFlow(); renderClimb(); }
+    function applyAdaptiveToMesocycle() {
+      const adv = adaptive();
+      getCaliList().forEach(r => { state.caliOverrides[r.idx] = Object.assign({}, state.caliOverrides[r.idx], { sets: Math.max(1, Math.round((r.sets||3)*adv.volMult)), rest: adv.restSec }); });
+      getClimbList().forEach(r => { state.climbOverrides[r.idx] = Object.assign({}, state.climbOverrides[r.idx], { sets: Math.max(1, Math.round((r.sets||3)*adv.volMult)), mm: adv.level === "alert" ? Math.max(25, r.mm) : r.mm }); });
+      persist(true); renderCaliTable(); renderClimbMesoTable(); showToast("Mesociclo Calisthenics + Arrampicata adattato", false);
+    }
+    function renderCaliTable() {
+      caliBody.innerHTML = getCaliList().map(r => {
+        const kgVal = state.lastKgByEx[r.ex] ?? r.kg ?? 0;
+        return `<tr data-idx="${r.idx}" data-ex="${encodeURIComponent(r.ex)}"><td>${r.day}</td><td>${r.ex}</td><td>${r.kind}</td><td><input class="ov-sets" type="number" min="1" value="${r.sets||3}"></td><td><input class="ov-target" type="number" value="${r.target}"></td><td><input class="ov-kg" type="number" step="0.5" min="0" value="${kgVal}"></td><td><input class="ov-rpe" type="number" step="0.5" value="${r.rpe}"></td><td><input class="ov-rest" type="number" step="15" value="${r.rest}"></td><td><button class="btn ov-load">Carica</button></td></tr>`;
+      }).join("");
+      caliBody.querySelectorAll("tr").forEach(tr => {
+        const idx = Number(tr.dataset.idx), ex = decodeURIComponent(tr.dataset.ex);
+        tr.querySelector(".ov-sets").onchange = e => setCaliOverride(idx, "sets", Number(e.target.value));
+        tr.querySelector(".ov-target").onchange = e => setCaliOverride(idx, "target", Number(e.target.value));
+        tr.querySelector(".ov-kg").onchange = e => { const v = Math.max(0, Number(e.target.value) || 0); state.lastKgByEx[ex] = v; setCaliOverride(idx, "kg", v); };
+        tr.querySelector(".ov-rpe").onchange = e => setCaliOverride(idx, "rpe", e.target.value);
+        tr.querySelector(".ov-rest").onchange = e => setCaliOverride(idx, "rest", e.target.value);
+        tr.querySelector(".ov-load").onclick = () => { const day = CALI_BASE[idx].day; setSlotKey(day); state.flowDraft.exIdx = Math.max(0, getDayExercises().findIndex(x => x.idx === idx)); state.flowDraft.setNum = 1; persist(true); openTab("cali"); };
+      });
+    }
+    function renderClimbMesoTable() {
+      climbMesoBody.innerHTML = getClimbList().map(r => `<tr data-idx="${r.idx}"><td>${r.day}</td><td>${r.ex}</td><td>${r.grip}</td><td><select class="cm-mm"><option value="30" ${r.mm==30?"selected":""}>30</option><option value="25" ${r.mm==25?"selected":""}>25</option><option value="20" ${r.mm==20?"selected":""}>20</option><option value="15" ${r.mm==15?"selected":""}>15</option><option value="10" ${r.mm==10?"selected":""}>10</option></select></td><td><input class="cm-sets" type="number" min="1" value="${r.sets||3}"></td><td><input class="cm-target" type="number" value="${r.target}"></td><td><input class="cm-kg" type="number" step="0.5" value="${r.kg||0}"></td><td><input class="cm-rpe" type="number" step="0.5" value="${r.rpe}"></td><td><input class="cm-rest" type="number" step="15" value="${r.rest}"></td><td><button class="btn cm-load">Carica</button></td></tr>`).join("");
+      climbMesoBody.querySelectorAll("tr").forEach(tr => {
+        const idx = Number(tr.dataset.idx);
+        tr.querySelector(".cm-mm").onchange = e => setClimbOverride(idx, "mm", Number(e.target.value));
+        tr.querySelector(".cm-sets").onchange = e => setClimbOverride(idx, "sets", Number(e.target.value));
+        tr.querySelector(".cm-target").onchange = e => setClimbOverride(idx, "target", Number(e.target.value));
+        tr.querySelector(".cm-kg").onchange = e => setClimbOverride(idx, "kg", Number(e.target.value));
+        tr.querySelector(".cm-rpe").onchange = e => setClimbOverride(idx, "rpe", e.target.value);
+        tr.querySelector(".cm-rest").onchange = e => setClimbOverride(idx, "rest", e.target.value);
+        tr.querySelector(".cm-load").onclick = () => { state.climbSlot = CLIMB_BASE[idx].day; state.climbDraft.exIdx = Math.max(0, getDayClimb().findIndex(x => x.idx === idx)); persist(true); openTab("climb"); };
+      });
+    }
+
+    function computeWeek(w) { const adv = adaptive(), s = ((Number(state.trailGoal) === 25 ? 25 : 20) / 20) * adv.volMult, d = (w === 6 || w === 12) ? 0.65 : 1, ov = state.runOverrides[w] || {}; return { g2: ov.g2 ?? `${d<1?4:6}×${w<=6?700:1000}m soglia`, g4: ov.g4 ?? `${(8.5*s*d).toFixed(1)} km Z2`, g5: ov.g5 ?? `${Math.min(Number(state.trailGoal)||20, Number((9+w*1.1*d*adv.volMult).toFixed(1)))} km trail`, time: ov.time ?? fmtSec(w * 420) }; }
+    function updateTrailGoal(v) { state.trailGoal = Number(v); persist(true); renderRunTable(); renderRunFlow(); }
+    function renderRunTable() { const activeWeek = getActiveRunWeek(); runTableBody.innerHTML = Array.from({ length: 14 }, (_, i) => { const w = i + 1, p = computeWeek(w), isActive = w === activeWeek; return `<tr class="${isActive ? "active-week-row" : ""}"><td>S${w}${isActive ? " ●" : ""}</td><td><input value="${p.g2}" onchange="state.runOverrides[${w}]=Object.assign({},state.runOverrides[${w}],{g2:this.value});persist()"></td><td><input value="${p.g4}" onchange="state.runOverrides[${w}]=Object.assign({},state.runOverrides[${w}],{g4:this.value});persist()"></td><td><input value="${p.g5}" onchange="state.runOverrides[${w}]=Object.assign({},state.runOverrides[${w}],{g5:this.value});persist()"></td><td><input value="${p.time}" onchange="state.runOverrides[${w}]=Object.assign({},state.runOverrides[${w}],{time:this.value});persist()"></td><td><input type="checkbox" ${state.runDone[w]?"checked":""} onchange="state.runDone[${w}]=this.checked;persist(true);renderRunTable();renderRunFlow();"></td></tr>`; }).join(""); }
+
+    async function copyLastCoachBrief() { const adv = adaptive(), c = state.cards[0]; const txt = `SPARTANCALI — Readiness ${adv.score}/100 (${adv.mode}) • BB ${state.garmin.bb} • HRV ${state.garmin.hrv} • SX ${adv.knee}/3\nBIA ${state.bio.date}: ${state.bio.weight}kg • TBW ${state.bio.tbw}% • ECW/TBW ${state.bio.ecw} • PA ${state.bio.pa}°\nFase: ${state.mesoPhase} | Note: ${state.mesoNotes||"—"}\nUltima: ${c?`${c.date} ${c.title}`:"nessuna"}`; try { await navigator.clipboard.writeText(txt); showToast("Briefing copiato", false); } catch (e) { showToast("Clipboard non disponibile", false); } }
+    async function chooseSaveFolder() { if (typeof window.showDirectoryPicker !== "function") return; try { dirHandle = await window.showDirectoryPicker({ mode: "readwrite" }); backupMsg.textContent = `Cartella attiva: ${dirHandle.name}`; } catch (e) {} }
+    async function saveLogToFolder() { const data = JSON.stringify({ app: "spartancali", savedAt: new Date().toISOString(), state }, null, 2); const name = `spartancali_backup_${new Date().toISOString().slice(0, 10)}.json`; if (dirHandle) { try { const fh = await dirHandle.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(data); await w.close(); state.lastBackup = new Date().toLocaleDateString("it-IT"); persist(true); renderAll(); return; } catch (e) {} } exportJSON(); }
+    function exportJSON() { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" })); a.download = "spartancali_backup.json"; a.click(); state.lastBackup = new Date().toLocaleDateString("it-IT"); persist(true); renderAll(); }
+    function importJSON(ev) { const f = ev.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const parsed = JSON.parse(String(r.result)); const src = parsed?.state && typeof parsed.state === "object" ? parsed.state : parsed; if (!src || !Array.isArray(src.cards) || typeof src.garmin !== "object" || typeof src.bio !== "object") { showToast("Backup non valido: mancano chiavi critiche", false); return; } state = Object.assign(state, src); persist(true); renderAll(); showToast("Backup importato", false); } catch (e) { showToast("Errore di parsing JSON", false); } }; r.readAsText(f); }
+    function resetAllData() { if (!confirm("Resettare tutti i dati locali?")) return; localStorage.removeItem(STORAGE_KEY); location.reload(); }
+
+    function renderAll() {
+      const adv = adaptive(), s = currentSlot();
+      gBb.value = state.garmin.bb; gHrv.value = state.garmin.hrv || "ok"; gRhr.value = state.garmin.rhr || "52"; gKnee.value = state.garmin.knee;
+      gVo2.value = state.garmin.vo2 || ""; gLthr.value = state.garmin.lthr || ""; gMaxHr.value = state.garmin.maxHr || ""; gPace.value = state.garmin.pace || "";
+      bioWeight.value = state.bio.weight || ""; bioLean.value = state.bio.lean || ""; bioFat.value = state.bio.fat || "";
+      bioTbw.value = state.bio.tbw || ""; bioEcw.value = state.bio.ecw || ""; bioPa.value = state.bio.pa || ""; bioDate.value = state.bio.date || ""; bioNotes.value = state.bio.notes || "";
+      headerMeta.textContent = `Readiness ${adv.score}/100 • Prossimo: ${s}`;
+      bioPillReadiness.textContent = `Readiness ${adv.score}/100`; bioPillReadiness.className = `pill ${adv.level}`;
+      bioPillBackup.textContent = `Backup: ${state.lastBackup || "Mai"}`;
+      heroPill.textContent = adv.mode; heroPill.className = `pill ${adv.level}`;
+      heroTitle.textContent = `${s} — ${SLOT_META[s]}`; heroSub.textContent = `Trail ${state.trailGoal} km • Recupero adattivo ${adv.restSec}s • Shift +${state.calendarShiftDays}g`;
+      kpiScore.textContent = `${adv.score}/100`; kpiVol.textContent = `${adv.volMult.toFixed(2)}×`; kpiRest.textContent = `${adv.restSec}s`; kpiSes.textContent = `${state.cards.length} / ${state.skippedDays.length}`;
+      [dashAdvisor, caliAdvisor, runAdvisor].forEach(el => { el.className = `advisor ${adv.level}`; el.textContent = adv.msg; });
+      cycleStrip.innerHTML = SLOTS.map(x => `<span class="cycle-chip ${x === s ? "current" : ""}">${x}</span>`).join("");
+      caliTitle.textContent = s; caliDaySelect.value = s; trailGoal.value = String(state.trailGoal); mesoPhase.value = state.mesoPhase; mesoNotes.value = state.mesoNotes;
+      renderCal(); renderFlow(); renderClimb(); renderRunFlow(); renderCaliTable(); renderClimbMesoTable(); renderRunTable(); renderLogFeed(); updTimer();
+      skillsGrid.innerHTML = SKILLS_DATA.map(sk => `<div class="card"><h3>${sk.name}</h3>${sk.steps.map((st,i)=>`<div class="step-item"><input type="checkbox" ${state.skillChecks[sk.name+"_"+i]?"checked":""} onchange="state.skillChecks['${sk.name}_${i}']=this.checked;persist()"><span>${st}</span></div>`).join("")}</div>`).join("");
+    }
+
+    document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => openTab(b.dataset.tab)));
+    const gd = document.getElementById("garminDrop"), gi = document.getElementById("garminInput");
+    gd.addEventListener("click", () => gi.click());
+    ["dragenter","dragover"].forEach(ev => gd.addEventListener(ev, e => { e.preventDefault(); gd.classList.add("dragover"); }));
+    ["dragleave","drop"].forEach(ev => gd.addEventListener(ev, e => { e.preventDefault(); gd.classList.remove("dragover"); }));
+    gd.addEventListener("drop", e => { if (e.dataTransfer.files?.[0]) handleGarminFile(e.dataTransfer.files[0]); });
+    gi.addEventListener("change", e => { if (e.target.files?.[0]) handleGarminFile(e.target.files[0]); });
+    bioPdfInput.addEventListener("change", e => { if (e.target.files?.[0]) showToast(`Referto ${e.target.files[0].name} ricevuto`, false); });
+
+    loadState(); persist(true); resetRunDraft(); renderAll();
+    const todayIso = new Date().toISOString().slice(0, 10);
+    if (state.lastCheckinDate !== todayIso) openDailyGate();
+  </script>
+</body>
+</html>
