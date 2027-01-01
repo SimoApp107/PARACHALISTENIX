@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SpartanCali v24.3 (Patch v24.4)</title>
+  <style>
+    /* Base v24.3 preservata */
+    :root {
+      --bg: #0b0f17;
+      --surface: #121824;
+      --surface-2: #182030;
+      --border: #273248;
+      --text: #e6edf7;
+      --muted: #93a4bc;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); font-size: 12px; }
+
+    /* Header v24.3 + mini timer */
+    header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(11, 15, 23, 0.94);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .brand { font-weight: 800; font-size: 15px; letter-spacing: 0.04em; }
+    .mini-rest {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer;
+    }
+    .mini-rest.active { border-color: var(--accent); }
+    .mini-rest.warn { border-color: var(--warn); }
+
+    .wrap { max-width: 1020px; margin: 0 auto; padding: 14px; padding-bottom: 84px; }
+    .nav { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 4px; }
+    .nav button {
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+      padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .nav button.active { background: var(--surface-2); border-color: var(--accent); color: var(--text); }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px; margin-bottom: 12px;
+    }
+    .card-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+    label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+    input, select, textarea {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; padding: 7px 9px; font-size: 13px; font-family: inherit;
+    }
+    .btn {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      padding: 7px 11px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn.primary { border-color: var(--accent); background: rgba(56, 189, 248, 0.14); }
+    .btn.warn { border-color: var(--warn); background: rgba(245, 158, 11, 0.14); }
+    .btn.danger { border-color: var(--danger); background: rgba(239, 68, 68, 0.14); }
+    .btn.icon { padding: 3px 7px; font-size: 11px; }
+
+    .pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid var(--border); }
+    .pill.ok { color: var(--ok); border-color: rgba(34, 197, 94, 0.45); }
+    .pill.warn { color: var(--warn); border-color: rgba(245, 158, 11, 0.5); }
+    .pill.danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.55); }
+
+    .phase-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 9px; border-radius: 8px; background: var(--surface-2); margin-bottom: 6px; font-size: 13px;
+    }
+    .phase-item label { display: flex; align-items: center; gap: 8px; flex: 1; cursor: pointer; }
+    .phase-item.done { opacity: 0.65; }
+
+    .ex-banner {
+      display: none; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding: 10px 12px; border-radius: 10px; margin-bottom: 10px;
+      border: 1px solid var(--accent); background: rgba(56, 189, 248, 0.12); font-size: 13px;
+    }
+    .ex-banner.show { display: flex; }
+    .ex-banner.complete { border-color: var(--ok); background: rgba(34, 197, 94, 0.14); }
+
+    /* Modifica approvata: Rest Timer overlay circolare dark telemetry */
+    .timer-modal {
+      position: fixed; inset: 0; z-index: 90;
+      background: rgba(5, 8, 14, 0.86); backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .timer-modal.show { display: flex; }
+    .timer-box {
+      width: 100%; max-width: 520px;
+      background: #0a111c; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 18px;
+      padding: 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+    .ring-wrap { position: relative; width: 220px; height: 220px; margin: 8px auto 12px; display: flex; align-items: center; justify-content: center; }
+    .ring-svg { width: 220px; height: 220px; transform: rotate(-90deg); }
+    .ring-bg { fill: none; stroke: rgba(148, 163, 184, 0.18); stroke-width: 10; }
+    .ring-fg { fill: none; stroke: #22d3ee; stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset 0.25s linear, stroke 0.2s; }
+    .ring-fg.warn { stroke: #f59e0b; }
+    .ring-fg.done { stroke: #22c55e; }
+    .ring-center { position: absolute; text-align: center; }
+    .ring-digits { font-size: 44px; font-weight: 800; color: #22d3ee; line-height: 1; }
+    .ring-digits.warn { color: #f59e0b; }
+    .ring-digits.done { color: #22c55e; }
+
+    .modal {
+      position: fixed; inset: 0; z-index: 110; background: rgba(5, 8, 14, 0.8);
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal.show { display: flex; }
+    .modal-card { width: 100%; max-width: 460px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .toast {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 140;
+      background: var(--surface-2); border: 1px solid var(--accent); padding: 9px 14px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; display: none;
+    }
+    .toast.show { display: block; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">SpartanCali v24.3 <span class="muted">patch v24.4</span></div>
+    <div class="row">
+      <button id="miniRestBtn" class="mini-rest tabular" onclick="openTimerModal()">
+        <span>⏱</span><span id="miniRestText">00:00</span>
+      </button>
+      <span id="sxPill" class="pill ok tabular">SX 0/3</span>
+      <button class="btn" onclick="openCheckin()">Dati giorno</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <nav class="nav">
+      <button class="active" data-tab="dash" onclick="setTab('dash')">Dashboard</button>
+      <button data-tab="cali" onclick="setTab('cali')">Calisthenics</button>
+      <button data-tab="run" onclick="setTab('run')">Corsa / Trail</button>
+      <button data-tab="cal" onclick="setTab('cal')">Calendario</button>
+      <button data-tab="meso" onclick="setTab('meso')">Mesociclo</button>
+      <button data-tab="log" onclick="setTab('log')">Log</button>
+      <button data-tab="data" onclick="setTab('data')">Backup</button>
+    </nav>
+
+    <!-- DASHBOARD v24.3 -->
+    <section id="tab-dash">
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <strong id="dayTitle">Giorno 1 — Push / MU / Panca</strong>
+            <div class="muted" id="adaptAdvice">Adattività OK: segui la scheda prevista.</div>
+          </div>
+          <span class="pill ok tabular" id="readinessPill">Readiness 80</span>
+        </div>
+        <div class="grid-3" style="margin-bottom:10px">
+          <label class="field">Giorno
+            <select id="daySelect" onchange="changeDay(Number(this.value))">
+              <option value="0">Giorno 1 — Push / MU / Panca</option>
+              <option value="1">Giorno 2 — Flag Base & Soglia</option>
+              <option value="2">Giorno 3 — Front/Back Lever & Stacco</option>
+              <option value="3">Giorno 4 — Menisco SX Safe & Z2</option>
+              <option value="4">Giorno 5 — Mix & Lungo Trail</option>
+            </select>
+          </label>
+          <label class="field">Readiness <input id="bioReadiness" type="number" min="0" max="100" onchange="updateBio('readiness', this.value)" /></label>
+          <label class="field">SX (0–3) <input id="bioSx" type="number" min="0" max="3" onchange="updateBio('sx', this.value)" /></label>
+        </div>
+        <div class="row">
+          <button class="btn primary" onclick="setTab('cali')">Calisthenics</button>
+          <button class="btn" onclick="setTab('run')">Corsa / Trail</button>
+          <button class="btn warn" onclick="skipDay()">Skip</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><strong>Riscaldamento</strong><span class="muted tabular" id="warmupCount">0/0</span></div>
+        <div id="warmupList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><strong>Defaticante</strong><span class="muted tabular" id="cooldownCount">0/0</span></div>
+        <div id="cooldownList"></div>
+      </div>
+    </section>
+
+    <!-- CALISTHENICS -->
+    <section id="tab-cali" class="hidden">
+      <div class="card">
+        <div class="card-hd">
+          <strong id="exTitle">—</strong>
+          <label class="muted" style="display:flex;align-items:center;gap:5px;cursor:pointer">
+            <input type="checkbox" id="autoPopupCb" onchange="state.autoPopup = this.checked; persist();" /> Auto-popup timer
+          </label>
+        </div>
+        <div id="exBanner" class="ex-banner">
+          <span id="exBannerText"></span>
+          <div class="row">
+            <button class="btn primary" id="exBannerBtn" onclick="runExBannerAction()">Vai al prossimo</button>
+            <button class="btn" onclick="dismissExBanner()">OK</button>
+          </div>
+        </div>
+        <div class="row" style="margin-bottom:10px" id="exChips"></div>
+        <div class="muted" id="exCue" style="margin-bottom:10px"></div>
+        <div class="row" style="justify-content:space-between">
+          <div class="row tabular">
+            <span class="pill" id="setCounter">Serie 1/4</span>
+            <span class="pill" id="targetPill">4 rep</span>
+            <label class="muted">Kg <input id="kgInput" type="number" step="0.5" style="width:72px" onchange="state.lastKgByEx[getEx().id]=this.value; persist();" /></label>
+          </div>
+          <div class="row">
+            <button class="btn" onclick="openNoteModal()">📝 Nota</button>
+            <button class="btn" onclick="openYT(getEx().yt)">▶ YouTube</button>
+            <button class="btn primary" onclick="completeSet()">✓ Serie</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CORSA / TRAIL -->
+    <section id="tab-run" class="hidden">
+      <div class="card">
+        <div class="card-hd"><strong>Corsa / Trail & Garmin</strong><span id="runSxBadge" class="pill ok">SX OK</span></div>
+        <div class="grid-3" style="margin-bottom:10px">
+          <label class="field">Passo (mm:ss/km) <input id="paceInput" type="text" onchange="updateGarmin()" /></label>
+          <label class="field">Km <input id="distInput" type="number" step="0.5" min="1" onchange="updateGarmin()" /></label>
+          <label class="field">Tipo
+            <select id="runTypeSelect" onchange="updateGarmin()">
+              <option value="continuous">Continuo Z2</option>
+              <option value="intervals">Ripetute Z4</option>
+              <option value="varied">Variato / Trail</option>
+            </select>
+          </label>
+        </div>
+        <div class="row tabular" style="margin-bottom:10px">
+          <span class="pill" id="briefKm">8 km</span>
+          <span class="pill" id="briefTime">00:46:00</span>
+          <span class="pill">LTHR 168</span>
+        </div>
+        <button class="btn primary" onclick="copyGarminWorkout()">📋 Copia workout Garmin</button>
+      </div>
+    </section>
+
+    <section id="tab-cal" class="hidden"><div class="card"><strong>Calendario</strong><div class="grid-3" id="calGrid" style="margin-top:10px"></div></div></section>
+    <section id="tab-meso" class="hidden"><div class="card"><strong>Mesociclo 14w</strong><table><thead><tr><th>Sett.</th><th>Fase</th><th>Focus</th></tr></thead><tbody id="mesoBody"></tbody></table></div></section>
+    <section id="tab-log" class="hidden"><div class="card"><div class="card-hd"><strong>Log</strong><button class="btn danger" onclick="state.cards=[];persist(true);renderLog()">Svuota</button></div><table><thead><tr><th>Data</th><th>Giorno</th><th>SX</th><th>Esito</th></tr></thead><tbody id="logBody"></tbody></table></div></section>
+    <section id="tab-data" class="hidden">
+      <div class="card">
+        <strong>Backup JSON</strong>
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary" onclick="exportJSON()">Esporta</button>
+          <label class="btn" style="cursor:pointer">Importa <input type="file" accept=".json" style="display:none" onchange="importJSON(event)" /></label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- REST TIMER OVERLAY -->
+  <div id="timerModal" class="timer-modal" onclick="if(event.target===this) closeTimerModal()">
+    <div class="timer-box">
+      <div class="card-hd">
+        <strong>SPARTANCALI — REST TIMER</strong>
+        <button class="btn" onclick="closeTimerModal()">Riduci</button>
+      </div>
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 220 220">
+          <circle class="ring-bg" cx="110" cy="110" r="96"></circle>
+          <circle id="ringFg" class="ring-fg" cx="110" cy="110" r="96" stroke-dasharray="603.19" stroke-dashoffset="0"></circle>
+        </svg>
+        <div class="ring-center">
+          <div id="ringDigits" class="ring-digits tabular">02:00</div>
+          <div class="muted" id="ringSub">SERIE 1/4</div>
+        </div>
+      </div>
+      <div class="row" style="justify-content:center;margin-bottom:8px">
+        <span class="pill tabular" id="ringGoal">GOAL 120s</span>
+        <span class="pill ok tabular" id="ringSx">SX 0/3</span>
+      </div>
+      <div class="row" style="justify-content:center;margin-bottom:10px">
+        <button class="btn" onclick="adjTimer(-15)">-15s</button>
+        <button class="btn" onclick="adjTimer(15)">+15s</button>
+        <button class="btn primary" id="ringPauseBtn" onclick="toggleTimer()">Pausa</button>
+        <button class="btn" onclick="skipTimer()">Skip</button>
+        <button class="btn danger" onclick="stopTimer()">Stop</button>
+        <button class="btn" onclick="adjTimer(30)">+30s</button>
+      </div>
+      <div class="muted" style="text-align:center" id="ringNext">Prossima: —</div>
+    </div>
+  </div>
+
+  <!-- CHECK-IN & NOTE MODALS -->
+  <div id="checkinModal" class="modal" onclick="if(event.target===this) closeCheckin()">
+    <div class="modal-card">
+      <div class="card-hd"><strong>Check-in Giorno</strong><button class="btn" onclick="closeCheckin()">✕</button></div>
+      <div class="grid-3" style="margin-bottom:12px">
+        <label class="field">Readiness <input id="chkR" type="number" min="0" max="100" /></label>
+        <label class="field">Sonno (h) <input id="chkS" type="number" step="0.5" min="0" max="12" /></label>
+        <label class="field">SX (0–3) <input id="chkX" type="number" min="0" max="3" /></label>
+      </div>
+      <button class="btn primary" onclick="saveCheckin()">Conferma</button>
+    </div>
+  </div>
+
+  <div id="noteModal" class="modal" onclick="if(event.target===this) closeNoteModal()">
+    <div class="modal-card">
+      <div class="card-hd"><strong id="noteTitle">Nota</strong><button class="btn" onclick="closeNoteModal()">✕</button></div>
+      <p id="noteDesc" class="muted" style="margin-bottom:10px"></p>
+      <div id="noteEditWrap">
+        <textarea id="noteTa" rows="4" style="width:100%;margin-bottom:10px"></textarea>
+        <button class="btn primary" onclick="saveNote()">Salva</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const KEY = 'spartancali_v24_3_patched';
+    const CIRC = 2 * Math.PI * 96;
+    const DAYS = [
+      {
+        name: 'Giorno 1 — Push / MU / Panca',
+        warmup: [
+          { label: 'Mobilità polsi (2\')', desc: 'Circonduzioni lente e estensioni senza dolore.', yt: 'wrist warmup calisthenics' },
+          { label: 'Scapular pull-up (2x8)', desc: 'Depressione e adduzione scapolare a gomiti tesi.', yt: 'scapular pull ups form' }
+        ],
+        cooldown: [
+          { label: 'Dead hang (2x30")', desc: 'Decompressione colonna e dorsali.', yt: 'dead hang decompression' }
+        ],
+        exercises: [
+          { id: 'mu', name: 'Trazioni Zavorrate / MU', sets: 4, target: '4 rep', rest: 120, cue: 'Controllo eccentrico e chiusura petto.', yt: 'weighted pull ups form' },
+          { id: 'bench', name: 'Panca Piana', sets: 4, target: '6 rep', rest: 120, cue: 'Scapole addotte, fermo pulito.', yt: 'bench press setup' }
+        ]
+      },
+      {
+        name: 'Giorno 2 — Flag Base & Soglia',
+        warmup: [{ label: 'Side plank dinamico (2x20")', desc: 'Attivazione obliqui.', yt: 'side plank form' }],
+        cooldown: [{ label: 'Respiro 4-6 (3\')', desc: 'Recupero vagale.', yt: 'parasympathetic breathing' }],
+        exercises: [{ id: 'flag', name: 'Human Flag Assistita', sets: 4, target: '10s', rest: 120, cue: 'Spinta inferiore + trazione.', yt: 'human flag progression' }]
+      },
+      {
+        name: 'Giorno 3 — Front/Back Lever & Stacco',
+        warmup: [{ label: 'Cat-Cow (2\')', desc: 'Mobilità dorsale.', yt: 'cat cow mobility' }],
+        cooldown: [{ label: 'Child pose (2x45")', desc: 'Scarico lombare.', yt: 'child pose stretch' }],
+        exercises: [{ id: 'fl', name: 'Front Lever Tuck', sets: 4, target: '12s', rest: 120, cue: 'Spalle depresse.', yt: 'front lever tuck' }]
+      },
+      {
+        name: 'Giorno 4 — Menisco SX Safe & Z2',
+        warmup: [{ label: 'TKE elastico (2x15)', desc: 'Attivazione VMO senza dolore.', yt: 'terminal knee extension' }],
+        cooldown: [{ label: 'Mobilità caviglia (2x10)', desc: 'Dorsiflessione controllata.', yt: 'ankle mobility drill' }],
+        exercises: [{ id: 'box', name: 'Box Squat Safe', sets: 3, target: '8 rep', rest: 90, cue: 'Stop se SX ≥ 2.', yt: 'box squat form' }]
+      },
+      {
+        name: 'Giorno 5 — Mix & Lungo Trail',
+        warmup: [{ label: 'Flow total body (4\')', desc: 'Mobilità generale.', yt: 'worlds greatest stretch' }],
+        cooldown: [{ label: 'Stretch catene posteriori (4\')', desc: 'Defaticante post-trail.', yt: 'post trail recovery stretch' }],
+        exercises: [{ id: 'mix', name: 'Full Body Mix', sets: 3, target: '10 rep', rest: 90, cue: 'Margine 1-2 rep.', yt: 'calisthenics full body' }]
+      }
+    ];
+
+    const DEFAULT_STATE = {
+      dayIndex: 0, exIndex: 0, setNum: 1, autoPopup: true,
+      bio: { sx: 0, readiness: 80, sleep: 7.5 },
+      warmupDone: {}, cooldownDone: {}, notes: {}, lastKgByEx: {},
+      garmin: { pace: '5:00', distKm: 8, type: 'continuous', lthr: 168 },
+      cards: []
+    };
+
+    let state = (() => {
+      try { return Object.assign(structuredClone(DEFAULT_STATE), JSON.parse(localStorage.getItem(KEY) || '{}')); }
+      catch { return structuredClone(DEFAULT_STATE); }
+    })();
+
+    let persistT = null;
+    let noteExId = null;
+    let rt = { total: 120, rem: 120, running: false, id: null };
+
+    function persist(immediate = false) {
+      clearTimeout(persistT);
+      const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+      if (immediate) save(); else persistT = setTimeout(save, 180);
+    }
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.add('show');
+      clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+    function openYT(q) { window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(q), '_blank', 'noopener'); }
+    function fmt(s) { s = Math.max(0, Math.round(s)); return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }
+
+    function setTab(t) {
+      document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+      ['dash','cali','run','cal','meso','log','data'].forEach(id => document.getElementById('tab-' + id).classList.toggle('hidden', id !== t));
+      if (t === 'run') renderRun();
+      if (t === 'cal') renderCal();
+      if (t === 'meso') renderMeso();
+      if (t === 'log') renderLog();
+    }
+
+    function changeDay(i) { state.dayIndex = i; state.exIndex = 0; state.setNum = 1; dismissExBanner(); persist(true); renderAll(); }
+    function updateBio(k, v) {
+      if (k === 'sx') state.bio.sx = Math.max(0, Math.min(3, Number(v) || 0));
+      if (k === 'readiness') state.bio.readiness = Math.max(0, Math.min(100, Number(v) || 0));
+      persist(); renderDash(); updateTimerUI();
+    }
+    function skipDay() { state.cards.unshift({ date: new Date().toLocaleDateString('it-IT'), day: DAYS[state.dayIndex].name, sx: state.bio.sx, note: 'Skip' }); persist(true); toast('Salvato nel Log'); }
+
+    function renderDash() {
+      const d = DAYS[state.dayIndex];
+      document.getElementById('dayTitle').textContent = d.name;
+      document.getElementById('daySelect').value = String(state.dayIndex);
+      document.getElementById('bioReadiness').value = state.bio.readiness;
+      document.getElementById('bioSx').value = state.bio.sx;
+      document.getElementById('readinessPill').textContent = `Readiness ${state.bio.readiness}`;
+      const sxPill = document.getElementById('sxPill');
+      sxPill.textContent = `SX ${state.bio.sx}/3`;
+      sxPill.className = 'pill tabular ' + (state.bio.sx >= 2 ? 'danger' : state.bio.sx === 1 ? 'warn' : 'ok');
+      document.getElementById('adaptAdvice').textContent = state.bio.sx >= 2
+        ? 'Cautela SX ≥ 2: evita impatti e accosciate profonde.'
+        : state.bio.readiness < 60 ? 'Readiness bassa: mantieni margine RPE ≤ 7.' : 'Adattività OK: segui la scheda prevista.';
+      renderPhase('warmup', 'warmupList', 'warmupCount');
+      renderPhase('cooldown', 'cooldownList', 'cooldownCount');
+    }
+
+    function renderPhase(kind, listId, countId) {
+      const items = DAYS[state.dayIndex][kind] || [];
+      const store = kind === 'warmup' ? state.warmupDone : state.cooldownDone;
+      const wrap = document.getElementById(listId);
+      wrap.innerHTML = '';
+      let done = 0;
+      items.forEach((it, idx) => {
+        const k = `${state.dayIndex}-${kind}-${idx}`;
+        const checked = !!store[k];
+        if (checked) done++;
+        const row = document.createElement('div');
+        row.className = 'phase-item' + (checked ? ' done' : '');
+        const lbl = document.createElement('label');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox'; cb.checked = checked;
+        cb.onchange = () => { store[k] = cb.checked; row.classList.toggle('done', cb.checked); persist(); };
+        const sp = document.createElement('span'); sp.textContent = it.label;
+        lbl.append(cb, sp);
+        const info = document.createElement('button'); info.className = 'btn icon'; info.textContent = 'ⓘ'; info.onclick = () => openInfo(it.label, it.desc);
+        const yt = document.createElement('button'); yt.className = 'btn icon primary'; yt.textContent = '▶'; yt.onclick = () => openYT(it.yt);
+        row.append(lbl, info, yt);
+        wrap.appendChild(row);
+      });
+      document.getElementById(countId).textContent = `${done}/${items.length}`;
+    }
+
+    function getEx() { const l = DAYS[state.dayIndex].exercises; return l[state.exIndex] || l[0]; }
+    function renderCali() {
+      const l = DAYS[state.dayIndex].exercises, ex = getEx();
+      document.getElementById('autoPopupCb').checked = state.autoPopup;
+      const chips = document.getElementById('exChips'); chips.innerHTML = '';
+      l.forEach((item, idx) => {
+        const b = document.createElement('button');
+        b.className = 'btn' + (idx === state.exIndex ? ' primary' : '');
+        b.textContent = item.name;
+        b.onclick = () => { state.exIndex = idx; state.setNum = 1; dismissExBanner(); persist(); renderCali(); };
+        chips.appendChild(b);
+      });
+      document.getElementById('exTitle').textContent = ex.name;
+      document.getElementById('exCue').textContent = ex.cue;
+      document.getElementById('setCounter').textContent = `Serie ${state.setNum}/${ex.sets}`;
+      document.getElementById('targetPill').textContent = ex.target;
+      document.getElementById('kgInput').value = state.lastKgByEx[ex.id] ?? '';
+    }
+
+    function completeSet() {
+      const l = DAYS[state.dayIndex].exercises, ex = getEx();
+      if (state.setNum >= ex.sets) {
+        if (state.exIndex < l.length - 1) showBanner(`Cambio esercizio → ${l[state.exIndex + 1].name}`, 'Vai al prossimo', false);
+        else showBanner('Allenamento completato!', 'Salva nel Log', true);
+      } else state.setNum += 1;
+      persist(true); renderCali(); startTimer(ex.rest, state.autoPopup);
+    }
+    function showBanner(txt, btn, done) {
+      const b = document.getElementById('exBanner');
+      document.getElementById('exBannerText').textContent = txt;
+      document.getElementById('exBannerBtn').textContent = btn;
+      b.classList.toggle('complete', done); b.classList.add('show');
+    }
+    function dismissExBanner() { document.getElementById('exBanner').classList.remove('show'); }
+    function runExBannerAction() {
+      const l = DAYS[state.dayIndex].exercises;
+      if (state.exIndex < l.length - 1) { state.exIndex += 1; state.setNum = 1; dismissExBanner(); persist(true); renderCali(); }
+      else { state.cards.unshift({ date: new Date().toLocaleDateString('it-IT'), day: DAYS[state.dayIndex].name, sx: state.bio.sx, note: 'Completato' }); dismissExBanner(); persist(true); toast('Salvato'); }
+    }
+
+    /* Timer */
+    function startTimer(sec, open) {
+      rt.total = Math.max(10, sec); rt.rem = rt.total; rt.running = true;
+      clearInterval(rt.id); rt.id = setInterval(tick, 1000);
+      updateTimerUI(); if (open) openTimerModal();
+    }
+    function tick() {
+      if (!rt.running) return;
+      rt.rem = Math.max(0, rt.rem - 1);
+      if (rt.rem === 0) { rt.running = false; clearInterval(rt.id); toast('Recupero terminato'); }
+      updateTimerUI();
+    }
+    function toggleTimer() { if (rt.rem <= 0) { startTimer(rt.total, true); return; } rt.running = !rt.running; updateTimerUI(); }
+    function adjTimer(d) { rt.rem = Math.max(0, rt.rem + d); if (rt.rem > rt.total) rt.total = rt.rem; updateTimerUI(); }
+    function skipTimer() { rt.running = false; rt.rem = 0; clearInterval(rt.id); updateTimerUI(); closeTimerModal(); }
+    function stopTimer() { rt.running = false; rt.rem = rt.total; clearInterval(rt.id); updateTimerUI(); }
+    function openTimerModal() { document.getElementById('timerModal').classList.add('show'); updateTimerUI(); }
+    function closeTimerModal() { document.getElementById('timerModal').classList.remove('show'); }
+    function updateTimerUI() {
+      const ex = getEx(), warn = rt.running && rt.rem <= 10 && rt.rem > 0, done = rt.rem === 0;
+      document.getElementById('miniRestText').textContent = fmt(rt.rem);
+      const mini = document.getElementById('miniRestBtn');
+      mini.classList.toggle('active', rt.running && !warn); mini.classList.toggle('warn', warn);
+      const dig = document.getElementById('ringDigits'), fg = document.getElementById('ringFg');
+      dig.textContent = fmt(rt.rem); dig.className = 'ring-digits tabular' + (done ? ' done' : warn ? ' warn' : '');
+      fg.style.strokeDashoffset = String(CIRC * (1 - (rt.total ? rt.rem / rt.total : 0)));
+      fg.className = 'ring-fg' + (done ? ' done' : warn ? ' warn' : '');
+      document.getElementById('ringGoal').textContent = `GOAL ${rt.total}s`;
+      document.getElementById('ringSx').textContent = `SX ${state.bio.sx}/3`;
+      document.getElementById('ringSub').textContent = `SERIE ${state.setNum}/${ex.sets}`;
+      document.getElementById('ringPauseBtn').textContent = rt.running ? 'Pausa' : (done ? 'Riavvia' : 'Avvia');
+      document.getElementById('ringNext').textContent = `Prossima: ${ex.name} (${ex.target})`;
+    }
+
+    /* Modals */
+    function openCheckin() { document.getElementById('chkR').value = state.bio.readiness; document.getElementById('chkS').value = state.bio.sleep; document.getElementById('chkX').value = state.bio.sx; document.getElementById('checkinModal').classList.add('show'); }
+    function closeCheckin() { document.getElementById('checkinModal').classList.remove('show'); }
+    function saveCheckin() { state.bio.readiness = Number(document.getElementById('chkR').value)||0; state.bio.sleep = Number(document.getElementById('chkS').value)||0; state.bio.sx = Math.max(0,Math.min(3,Number(document.getElementById('chkX').value)||0)); persist(true); closeCheckin(); renderDash(); updateTimerUI(); }
+    function openInfo(t, d) { noteExId = null; document.getElementById('noteTitle').textContent = t; document.getElementById('noteDesc').textContent = d; document.getElementById('noteEditWrap').classList.add('hidden'); document.getElementById('noteModal').classList.add('show'); }
+    function openNoteModal() { const ex = getEx(); noteExId = ex.id; document.getElementById('noteTitle').textContent = ex.name; document.getElementById('noteDesc').textContent = ex.cue; document.getElementById('noteTa').value = state.notes[ex.id] || ''; document.getElementById('noteEditWrap').classList.remove('hidden'); document.getElementById('noteModal').classList.add('show'); }
+    function closeNoteModal() { document.getElementById('noteModal').classList.remove('show'); }
+    function saveNote() { if (noteExId) { state.notes[noteExId] = document.getElementById('noteTa').value.trim(); persist(true); toast('Nota salvata'); } closeNoteModal(); }
+
+    /* Garmin fix (niente doppio async) */
+    function updateGarmin() {
+      state.garmin.pace = document.getElementById('paceInput').value.trim() || '5:00';
+      state.garmin.distKm = Math.max(1, Number(document.getElementById('distInput').value) || 8);
+      state.garmin.type = document.getElementById('runTypeSelect').value;
+      persist(); renderRun();
+    }
+    function renderRun() {
+      document.getElementById('paceInput').value = state.garmin.pace;
+      document.getElementById('distInput').value = state.garmin.distKm;
+      document.getElementById('runTypeSelect').value = state.garmin.type;
+      const m = String(state.garmin.pace).match(/^(\d{1,2}):(\d{2})$/);
+      const paceSec = m ? Number(m[1])*60 + Number(m[2]) : 300;
+      const factor = state.garmin.type === 'continuous' ? 1.15 : state.garmin.type === 'varied' ? 1.22 : 1.05;
+      document.getElementById('briefKm').textContent = `${state.garmin.distKm} km`;
+      document.getElementById('briefTime').textContent = fmt(state.garmin.distKm * paceSec * factor);
+      const b = document.getElementById('runSxBadge');
+      b.textContent = state.bio.sx >= 2 ? 'SX ≥ 2 → solo piano/scarico' : 'SX OK';
+      b.className = 'pill ' + (state.bio.sx >= 2 ? 'danger' : 'ok');
+    }
+    async function copyGarminWorkout() {
+      const txt = `SpartanCali • ${state.garmin.type} • ${state.garmin.distKm} km • ${state.garmin.pace}/km • LTHR ${state.garmin.lthr}`;
+      try { await navigator.clipboard.writeText(txt); toast('Workout Garmin copiato'); }
+      catch { toast('Clipboard non disponibile'); }
+    }
+
+    function renderCal() { document.getElementById('calGrid').innerHTML = DAYS.map((d,i)=>`<div class="card" style="cursor:pointer;margin:0" onclick="changeDay(${i});setTab('dash')"><strong>${d.name.split('—')[0]}</strong><div class="muted">${d.name.split('—')[1]||''}</div></div>`).join(''); }
+    function renderMeso() { document.getElementById('mesoBody').innerHTML = Array.from({length:14},(_,i)=>`<tr><td>W${i+1}</td><td>${i<5?'Accumulo':i<10?'Intensificazione':i<13?'Trail':'Scarico'}</td><td>Z2 / Soglia</td></tr>`).join(''); }
+    function renderLog() { document.getElementById('logBody').innerHTML = state.cards.length ? state.cards.map(c=>`<tr><td>${c.date}</td><td>${c.day}</td><td>${c.sx}/3</td><td>${c.note}</td></tr>`).join('') : '<tr><td colspan="4" class="muted">Vuoto</td></tr>'; }
+    function exportJSON() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'})); a.download='spartancali.json'; a.click(); }
+    function importJSON(ev) {
+      const f = ev.target.files?.[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const p = JSON.parse(String(r.result));
+          if (!p || !Array.isArray(p.cards) || typeof p.garmin !== 'object' || typeof p.bio !== 'object') { toast('Backup non valido'); return; }
+          state = Object.assign(structuredClone(DEFAULT_STATE), p); persist(true); renderAll(); toast('Importato');
+        } catch { toast('Errore JSON'); }
+      };
+      r.readAsText(f);
+    }
+
+    function renderAll() { renderDash(); renderCali(); renderRun(); updateTimerUI(); }
+    renderAll();
+  </script>
+</body>
+</html>
